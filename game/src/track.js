@@ -1,6 +1,7 @@
-// Three original circuits for Rimba Reef v2, each a closed Catmull-Rom
+// Six original circuits for Rimba Reef v3, each a closed Catmull-Rom
 // loop with its own signed shortcut, theme and item-orb rows:
-//  1 Reef Coast (coastal), 2 Ember Caldera (volcano), 3 Neon Terraces.
+//  1 Reef Coast, 2 Ember Caldera, 3 Neon Terraces, 4 Glacier Loop,
+//  5 Dune Bazaar, 6 Sakura Harbor. Mirror mode flips any circuit.
 import { RACE } from "./config.js";
 
 export const CIRCUITS = [
@@ -43,6 +44,45 @@ export const CIRCUITS = [
     itemRows: [0.13, 0.37, 0.61, 0.85],
     theme: { outer: "#0b1030", outer2: "#1b2452", rim: "#2ec4b6", ground: "#14532d", groundDark: "#0f4023", asphalt: "#232946", asphaltLight: "#323a63", kerbA: "#ff2e88", kerbB: "#4cc9f0", cutEdge: "#0e7c86", cut: "#39c2d7", accent: "#4cc9f0", pond: "#123a6d", pondLabel: "MOON POOL" },
   },
+  {
+    id: "glacier", name: "GLACIER LOOP", short: "4 · GLACIER LOOP",
+    tagline: "Ice shortcut over the frozen lake",
+    gantry: "GLACIER LOOP GP",
+    points: [
+      [320, 640], [580, 652], [840, 628], [1010, 536], [1076, 392],
+      [1006, 248], [852, 176], [688, 238], [540, 160], [386, 214],
+      [262, 168], [200, 300], [214, 478], [252, 580],
+    ],
+    shortcut: { from: { x: 852, y: 184 }, via: { x: 688, y: 140 }, to: { x: 542, y: 168 }, halfWidth: 33, label: "← ICE CUT", sign: [906, 118] },
+    itemRows: [0.13, 0.37, 0.61, 0.85],
+    theme: { outer: "#7fb8d8", outer2: "#a8d4ec", rim: "#ffffff", ground: "#dceef7", groundDark: "#bcd9ea", asphalt: "#4a5d75", asphaltLight: "#5d728c", kerbA: "#118ab2", kerbB: "#ffffff", cutEdge: "#7fb8d8", cut: "#cfeaf8", accent: "#118ab2", pond: "#9fd8f0", pondLabel: "FROZEN LAKE" },
+  },
+  {
+    id: "dune", name: "DUNE BAZAAR", short: "5 · DUNE BAZAAR",
+    tagline: "Oasis shortcut through the market",
+    gantry: "DUNE BAZAAR GP",
+    points: [
+      [350, 652], [620, 640], [880, 650], [1046, 548], [1054, 396],
+      [972, 252], [812, 182], [648, 226], [498, 154], [344, 196],
+      [226, 258], [200, 438], [262, 574],
+    ],
+    shortcut: { from: { x: 812, y: 190 }, via: { x: 648, y: 140 }, to: { x: 500, y: 162 }, halfWidth: 32, label: "← OASIS CUT", sign: [866, 120] },
+    itemRows: [0.12, 0.36, 0.6, 0.84],
+    theme: { outer: "#b5772e", outer2: "#d99a44", rim: "#f2d492", ground: "#e8c476", groundDark: "#d4ab55", asphalt: "#5c4a3a", asphaltLight: "#705a47", kerbA: "#c1443c", kerbB: "#fff3dd", cutEdge: "#2a9d8f", cut: "#7fd1c0", accent: "#c1443c", pond: "#2a9d8f", pondLabel: "OASIS" },
+  },
+  {
+    id: "sakura", name: "SAKURA HARBOR", short: "6 · SAKURA HARBOR",
+    tagline: "Harbor shortcut under the blossoms",
+    gantry: "SAKURA HARBOR GP",
+    points: [
+      [330, 646], [570, 658], [810, 636], [984, 562], [1072, 430],
+      [1032, 282], [896, 192], [722, 172], [588, 232], [446, 162],
+      [308, 180], [202, 280], [196, 452], [246, 570],
+    ],
+    shortcut: { from: { x: 896, y: 200 }, via: { x: 724, y: 146 }, to: { x: 590, y: 184 }, halfWidth: 33, label: "← HARBOR CUT", sign: [946, 124] },
+    itemRows: [0.14, 0.38, 0.62, 0.86],
+    theme: { outer: "#274b73", outer2: "#35618f", rim: "#f7c8d8", ground: "#5f8f5a", groundDark: "#4d7a49", asphalt: "#3c4457", asphaltLight: "#4c566e", kerbA: "#ff70a6", kerbB: "#ffffff", cutEdge: "#c98ba6", cut: "#f4c6d4", accent: "#ff70a6", pond: "#3d7ea6", pondLabel: "HARBOR BAY" },
+  },
 ];
 
 const SAMPLES_PER_SEGMENT = 36;
@@ -54,9 +94,11 @@ function catmullRom(p0, p1, p2, p3, t) {
     0.5 * (2 * p1[1] + (-p0[1] + p2[1]) * t + (2 * p0[1] - 5 * p1[1] + 4 * p2[1] - p3[1]) * t2 + (-p0[1] + 3 * p1[1] - 3 * p2[1] + p3[1]) * t3),
   ];
 }
-export function buildCenterline(circuit) {
+export function buildCenterline(circuit, mirror) {
   const points = [];
-  const control = circuit.points;
+  // Mirror mode flips the whole circuit left-right (x -> 1280-x);
+  // the loop then runs the other way round every corner.
+  const control = mirror ? circuit.points.map(([x, y]) => [1280 - x, y]) : circuit.points;
   const n = control.length;
   for (let i = 0; i < n; i++) {
     const p0 = control[(i - 1 + n) % n];
@@ -82,20 +124,31 @@ export function buildCenterline(circuit) {
 
 // Active circuit state; setCircuit swaps geometry for menu/cup/test use.
 export let CIRCUIT = CIRCUITS[0];
-export let CENTERLINE = buildCenterline(CIRCUIT);
+export let MIRROR = false;
+export let CENTERLINE = buildCenterline(CIRCUIT, MIRROR);
 export let TRACK_LENGTH = CENTERLINE.length;
 export let SHORTCUT = CIRCUIT.shortcut;
 export const START_LINE_DISTANCE = 150;
 
+function mirroredShortcut(circuit) {
+  const s = circuit.shortcut;
+  const flip = (p) => ({ x: 1280 - p.x, y: p.y });
+  return { ...s, from: flip(s.from), via: flip(s.via), to: flip(s.to), sign: [1280 - s.sign[0], s.sign[1]] };
+}
 export function setCircuit(indexOrId) {
   const found = typeof indexOrId === "number"
     ? CIRCUITS[((indexOrId % CIRCUITS.length) + CIRCUITS.length) % CIRCUITS.length]
     : CIRCUITS.find((c) => c.id === indexOrId) || CIRCUITS[0];
   CIRCUIT = found;
-  CENTERLINE = buildCenterline(found);
+  CENTERLINE = buildCenterline(found, MIRROR);
   TRACK_LENGTH = CENTERLINE.length;
-  SHORTCUT = found.shortcut;
+  SHORTCUT = MIRROR ? mirroredShortcut(found) : found.shortcut;
   return found;
+}
+// Mirror toggle: rebuild the active circuit flipped, same length.
+export function setMirror(on) {
+  MIRROR = Boolean(on);
+  return setCircuit(circuitIndex());
 }
 export function circuitIndex() { return CIRCUITS.indexOf(CIRCUIT); }
 
@@ -186,9 +239,9 @@ export function buildItemBoxes() {
   }
   return boxes;
 }
-// Eight-kart grid: four rows of two behind the finish, player last.
+// Twelve-kart grid: six rows of two behind the finish, player last.
 export function gridSlot(slotIndex) {
   const row = Math.floor(slotIndex / 2);
   const col = slotIndex % 2 === 0 ? -30 : 30;
-  return offsetPoint(START_LINE_DISTANCE - 40 - row * 72, col);
+  return offsetPoint(START_LINE_DISTANCE - 40 - row * 60, col);
 }

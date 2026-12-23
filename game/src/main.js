@@ -1,12 +1,11 @@
-// Browser shell v2: canvas, frame loop, circuit/cup menu flow, sound
-// cues from race events, and ?shot= staging for screenshots.
+// Browser shell v3: canvas, frame loop, codex menu flow (cup, ghost
+// trial, 200cc, mirror), sound cues, ?shot= screenshot staging.
 import { createAudio } from "./audio.js";
 import { drawCountdown, drawHud, drawMenu, drawResults } from "./hud.js";
 import { createInput } from "./input.js";
-import { advanceCup, createRace, playerUseItem, startCup, startRace, stepRace } from "./race.js";
+import { advanceCup, createRace, playerUseItem, startCup, startGhostTrial, startRace, stepRace } from "./race.js";
 import { drawWorld } from "./render.js";
 import { stageShot } from "./shots.js";
-import { setCircuit } from "./track.js";
 
 const canvas = document.getElementById("game");
 const ctx = canvas.getContext("2d");
@@ -33,6 +32,18 @@ function beginCup() {
   paused = false;
   lastBeepSecond = 99;
 }
+function beginGhost() {
+  audio.unlock();
+  startGhostTrial(race);
+  paused = false;
+  lastBeepSecond = 99;
+}
+function refreshMenu() {
+  const options = { ...race.options };
+  const fresh = createRace(7, race.selectedCircuit, undefined, options);
+  fresh.selectedCircuit = race.selectedCircuit;
+  Object.assign(race, fresh);
+}
 const input = createInput(canvas, {
   onUseItem() {
     audio.unlock();
@@ -53,38 +64,53 @@ const input = createInput(canvas, {
   onSelectCircuit(index) {
     if (race.phase === "menu" && !shot) {
       race.selectedCircuit = index;
-      setCircuit(index);
-      const fresh = createRace(7, index);
-      fresh.selectedCircuit = index;
-      Object.assign(race, fresh);
+      refreshMenu();
       audio.click();
     }
   },
   onStartCup() {
     if (race.phase === "menu" && !shot) beginCup();
   },
+  onStartGhost() {
+    if (race.phase === "menu" && !shot) beginGhost();
+  },
+  onToggleCc() {
+    if (race.phase === "menu" && !shot) {
+      race.options.cc = race.options.cc === 200 ? 150 : 200;
+      refreshMenu();
+      audio.click();
+    }
+  },
+  onToggleMirror() {
+    if (race.phase === "menu" && !shot) {
+      race.options.mirror = !race.options.mirror;
+      refreshMenu();
+      audio.click();
+    }
+  },
   onClick(x, y) {
     audio.unlock();
     if (shot) return;
     if (race.phase === "menu") {
-      for (let i = 0; i < 3; i++) {
-        const cx = 232 + i * 284;
-        if (x > cx && x < cx + 268 && y > 182 && y < 340) {
+      for (let i = 0; i < 6; i++) {
+        const cx = 100 + (i % 3) * 370;
+        const cy = 128 + Math.floor(i / 3) * 130;
+        if (x > cx && x < cx + 350 && y > cy && y < cy + 118) {
           race.selectedCircuit = i;
-          setCircuit(i);
-          const fresh = createRace(7, i);
-          fresh.selectedCircuit = i;
-          Object.assign(race, fresh);
+          refreshMenu();
           audio.click();
           return;
         }
       }
-      if (x > 320 && x < 620 && y > 630 && y < 694) beginRace();
-      else if (x > 670 && x < 970 && y > 630 && y < 694) beginCup();
+      if (y > 652 && y < 712) {
+        if (x > 160 && x < 460) beginRace();
+        else if (x > 490 && x < 790) beginCup();
+        else if (x > 820 && x < 1120) beginGhost();
+      }
       return;
     }
     if (race.phase === "finished") {
-      if (x > 470 && x < 810 && y > 656 && y < 712) {
+      if (x > 470 && x < 810 && y > 692 && y < 746) {
         if (!advanceCup(race)) beginRace();
       }
       return;

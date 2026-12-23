@@ -1,12 +1,12 @@
-// Kart physics and rival AI for eight karts: arcade grip, two-tier drift
-// mini-turbo (blue then orange flame), star power, one-spin hits, lap
-// timing, and racing-line followers with mild rubber-banding.
+// Kart physics and rival AI for twelve karts: arcade grip, two-tier
+// drift mini-turbo (blue then orange flame), star power, one-spin hits,
+// lap timing, 200cc speed scaling, racing-line followers, rubber-band.
 import { RACERS, TUNING, RACE, DRIFT_TIERS, driftTier } from "./config.js";
 import { gridSlot, nearestTrackPoint, nearestTrackPointGlobal, offsetPoint, START_LINE_DISTANCE, surfaceAt, TRACK_LENGTH } from "./track.js";
 
 export function createKarts() {
-  // Seven rivals ahead on the grid; the player starts 8th and hunts.
-  const order = [1, 2, 3, 4, 5, 6, 7, 0];
+  // Eleven rivals ahead on the grid; the player starts 12th and hunts.
+  const order = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 0];
   return RACERS.map((racer, i) => {
     const slotIndex = order.indexOf(i);
     const slot = gridSlot(slotIndex);
@@ -15,7 +15,8 @@ export function createKarts() {
       isPlayer: i === 0,
       x: slot.x, y: slot.y, angle: slot.angle,
       vx: 0, vy: 0, speed: 0,
-      progress: START_LINE_DISTANCE - 40 - Math.floor(slotIndex / 2) * 72 - (slotIndex % 2) * 7,
+      progress: START_LINE_DISTANCE - 40 - Math.floor(slotIndex / 2) * 60 - (slotIndex % 2) * 7,
+      ccScale: 1,
       trackIndex: nearestTrackPoint(slot.x, slot.y, 0).index,
       lap: 1, place: slotIndex + 1,
       item: null,
@@ -46,13 +47,14 @@ export function driveKart(kart, input, dt, now) {
   let forwardSpeed = kart.vx * forwardX + kart.vy * forwardY;
   const lateralSpeed = -kart.vx * forwardY + kart.vy * forwardX;
   const catchUp = kart.aiCatchUp || 1;
-  const topSpeed = boosting ? TUNING.boostSpeed
+  const cc = kart.ccScale || 1; // 200cc scales every top speed up
+  const topSpeed = (boosting ? TUNING.boostSpeed
     : starred ? TUNING.starSpeed
     : surf.kind === "grass" ? TUNING.grassTopSpeed
     : surf.kind === "shortcut" ? TUNING.shortcutTopSpeed
-    : kart.isPlayer ? TUNING.playerTopSpeed : TUNING.aiTopSpeed * kart.racer.skill * catchUp;
+    : kart.isPlayer ? TUNING.playerTopSpeed : TUNING.aiTopSpeed * kart.racer.skill * catchUp) * (surf.kind === "grass" ? 1 : cc);
   if (!spinning) {
-    if (input.throttle) forwardSpeed += TUNING.acceleration * dt;
+    if (input.throttle) forwardSpeed += TUNING.acceleration * cc * dt;
     if (input.brake) forwardSpeed -= (forwardSpeed > 12 ? TUNING.brakePower : TUNING.acceleration * 0.55) * dt;
     if (!input.throttle && !input.brake) forwardSpeed -= forwardSpeed * 0.55 * dt;
     if (boosting || starred) forwardSpeed += 380 * dt;

@@ -1,6 +1,6 @@
-// Canvas renderer v2: the whole circuit in one readable frame for all
-// three themes - kerbed asphalt, signed shortcut, twelve item orbs,
-// eight colour-coded karts, homing rockets and star glow.
+// Canvas renderer v3: the whole circuit in one readable frame for all
+// six themes - kerbed asphalt, signed shortcut, twelve item orbs,
+// twelve colour-coded karts, homing rockets, storm bolts, ghost kart.
 import { RACE, VIEW } from "./config.js";
 import { CENTERLINE, CIRCUIT, SHORTCUT, START_LINE_DISTANCE, pointAtDistance } from "./track.js";
 
@@ -183,19 +183,22 @@ function drawStartLine(ctx) {
 function drawScenery(ctx) {
   const ember = CIRCUIT.id === "ember";
   const neon = CIRCUIT.id === "neon";
+  const glacier = CIRCUIT.id === "glacier";
+  const dune = CIRCUIT.id === "dune";
+  const sakura = CIRCUIT.id === "sakura";
   for (const [x, y] of TREES) {
     ctx.fillStyle = "rgba(10,15,35,0.25)";
     ctx.beginPath(); ctx.ellipse(x + 6, y + 10, 24, 9, 0, 0, Math.PI * 2); ctx.fill();
-    ctx.fillStyle = ember ? "#3a2c2c" : neon ? "#0b3d2e" : "#2d6a4f";
+    ctx.fillStyle = ember ? "#3a2c2c" : neon ? "#0b3d2e" : glacier ? "#ffffff" : dune ? "#2a9d8f" : sakura ? "#f7a8c4" : "#2d6a4f";
     ctx.beginPath(); ctx.arc(x, y, 23, 0, Math.PI * 2); ctx.fill();
-    ctx.fillStyle = ember ? "#ff7b33" : neon ? "#2ec4b6" : "#40916c";
+    ctx.fillStyle = ember ? "#ff7b33" : neon ? "#2ec4b6" : glacier ? "#bcd9ea" : dune ? "#57b8a2" : sakura ? "#ffc2d6" : "#40916c";
     ctx.beginPath(); ctx.arc(x - 8, y - 8, ember ? 7 : 15, 0, Math.PI * 2); ctx.fill();
     if (!ember) {
-      ctx.fillStyle = neon ? "#ff2e88" : "#74c69d";
+      ctx.fillStyle = neon ? "#ff2e88" : sakura ? "#ff70a6" : glacier ? "#ffffff" : "#74c69d";
       ctx.beginPath(); ctx.arc(x + 7, y - 13, neon ? 5 : 9, 0, Math.PI * 2); ctx.fill();
     }
   }
-  if (!ember) {
+  if (!ember && !glacier) {
     for (const [x, y] of PALMS) {
       ctx.strokeStyle = "#8a5a2b";
       ctx.lineWidth = 7;
@@ -397,6 +400,60 @@ export function drawKart(ctx, kart, now) {
     ctx.restore();
   }
 }
+// Translucent ghost kart for the time-trial: your recorded best lap.
+export function drawGhost(ctx, race, now) {
+  if (!race.ghost) return;
+  const ghost = race.ghost;
+  ctx.save();
+  ctx.globalAlpha = 0.78 + Math.sin(now * 6) * 0.08;
+  ctx.translate(ghost.x, ghost.y);
+  ctx.fillStyle = "rgba(10,25,47,0.85)";
+  ctx.font = "900 15px system-ui, sans-serif";
+  const label = "GHOST";
+  const w = ctx.measureText(label).width + 18;
+  roundRect(ctx, -w / 2, -52, w, 22, 11);
+  ctx.fill();
+  ctx.fillStyle = "#cfeaf8";
+  ctx.textAlign = "center";
+  ctx.fillText(label, 0, -36);
+  ctx.rotate(ghost.angle);
+  roundRect(ctx, -26, -17, 52, 34, 12);
+  ctx.fillStyle = "#e8f6ff";
+  ctx.fill();
+  ctx.strokeStyle = "#7fb8d8";
+  ctx.lineWidth = 4;
+  ctx.stroke();
+  ctx.fillStyle = "#7fb8d8";
+  ctx.beginPath(); ctx.moveTo(26, -11); ctx.lineTo(38, 0); ctx.lineTo(26, 11); ctx.closePath(); ctx.fill();
+  ctx.beginPath(); ctx.arc(1, 0, 12, 0, Math.PI * 2);
+  ctx.fillStyle = "#ffffff";
+  ctx.fill();
+  ctx.restore();
+}
+// STORM lightning bolts: a jagged flash on the struck kart.
+export function drawBolts(ctx, race, now) {
+  for (const bolt of race.bolts || []) {
+    ctx.save();
+    ctx.translate(bolt.x, bolt.y);
+    ctx.strokeStyle = "#ffe45e";
+    ctx.lineWidth = 7;
+    ctx.lineJoin = "round";
+    ctx.shadowColor = "#b388ff";
+    ctx.shadowBlur = 22;
+    ctx.beginPath();
+    ctx.moveTo(10, -92);
+    ctx.lineTo(-14, -34);
+    ctx.lineTo(4, -30);
+    ctx.lineTo(-12, 22);
+    ctx.stroke();
+    ctx.fillStyle = "#b388ff";
+    ctx.font = "900 30px system-ui, sans-serif";
+    ctx.textAlign = "center";
+    ctx.fillText("ϟ", 0, -100);
+    ctx.restore();
+    void now;
+  }
+}
 export function drawWorld(ctx, race, now) {
   drawGround(ctx);
   drawTrack(ctx);
@@ -404,6 +461,9 @@ export function drawWorld(ctx, race, now) {
   drawScenery(ctx);
   drawHazards(ctx, race, now);
   drawItemOrbs(ctx, race, now);
-  const ordered = [...race.karts].sort((a, b) => a.y - b.y);
+  drawGhost(ctx, race, now);
+  const visible = race.options && race.options.ghost ? [race.karts[0]] : race.karts;
+  const ordered = [...visible].sort((a, b) => a.y - b.y);
   for (const kart of ordered) drawKart(ctx, kart, now);
+  drawBolts(ctx, race, now);
 }

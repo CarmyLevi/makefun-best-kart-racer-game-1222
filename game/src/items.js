@@ -1,6 +1,7 @@
-// Item system v2: twelve glowing orbs grant six comeback tools - turbo,
-// homing rocket, invincible star, thrown coconut, kelp slick, bubble.
-// Comeback weighting: 7th-8th draw star/rocket, the leader draws defence.
+// Item system v3: twelve glowing orbs grant eight comeback tools -
+// turbo, homing rocket, star, coconut, kelp slick, bubble, STORM bolt
+// (strikes the kart ahead) and SWAP (trade places with the kart ahead).
+// Comeback weighting: 9th-12th draw star/rocket/storm, leader defence.
 // Hits spin a kart exactly once; bubble or star eats the hit instead.
 import { ITEM_ORDER, RACE, TUNING } from "./config.js";
 
@@ -13,10 +14,17 @@ export function seededRandom(seed) {
 }
 export function drawItem(place, random) {
   const roll = random();
-  if (place >= 7) return roll < 0.34 ? "star" : roll < 0.68 ? "rocket" : roll < 0.88 ? "turbo" : "coconut";
-  if (place >= 5) return roll < 0.3 ? "rocket" : roll < 0.55 ? "turbo" : roll < 0.75 ? "coconut" : roll < 0.9 ? "star" : "shield";
-  if (place >= 3) return roll < 0.24 ? "turbo" : roll < 0.46 ? "coconut" : roll < 0.64 ? "rocket" : roll < 0.84 ? "slick" : "shield";
+  // Twelve-kart comeback table: the back of the pack draws the big
+  // tools (star/rocket/storm/swap), the leader only ever draws defence.
+  if (place >= 9) return roll < 0.26 ? "star" : roll < 0.52 ? "rocket" : roll < 0.7 ? "storm" : roll < 0.86 ? "swap" : "turbo";
+  if (place >= 6) return roll < 0.26 ? "rocket" : roll < 0.48 ? "turbo" : roll < 0.66 ? "coconut" : roll < 0.8 ? "storm" : roll < 0.92 ? "star" : "shield";
+  if (place >= 3) return roll < 0.22 ? "turbo" : roll < 0.42 ? "coconut" : roll < 0.58 ? "rocket" : roll < 0.74 ? "slick" : roll < 0.88 ? "swap" : "shield";
   return roll < 0.4 ? "slick" : roll < 0.72 ? "shield" : roll < 0.9 ? "turbo" : "coconut";
+}
+// The kart directly ahead in the standings, or null for the leader.
+export function kartAhead(race, kart) {
+  const sorted = [...race.karts].sort((a, b) => a.place - b.place);
+  return kart.place > 1 ? sorted[kart.place - 2] : null;
 }
 export function updateItemBoxes(race, now) {
   for (const box of race.boxes) {
@@ -68,6 +76,34 @@ export function useItem(race, kart, now) {
       vy: Math.sin(kart.angle) * 392 + kart.vy * 0.4,
       owner: kart, target: null, bornAt: now,
     });
+  } else if (item === "storm") {
+    // STORM: a lightning bolt strikes the kart directly ahead; a
+    // bubble or star eats it, exactly like any other hit. The bolt
+    // is drawn for a beat so the hit reads before the spin.
+    const target = kartAhead(race, kart);
+    if (target) {
+      race.bolts = race.bolts || [];
+      race.bolts.push({ x: target.x, y: target.y, bornAt: now });
+      applyHit(race, target, "storm", now);
+    } else {
+      kart.boostUntil = now + 0.9; // leader's storm fizzles into boost
+    }
+  } else if (item === "swap") {
+    // SWAP: trade track position with the kart directly ahead -
+    // the cleanest comeback in the game, no spin, pure places.
+    const target = kartAhead(race, kart);
+    if (target) {
+      const mine = { x: kart.x, y: kart.y, angle: kart.angle, vx: kart.vx, vy: kart.vy, progress: kart.progress, trackIndex: kart.trackIndex, lap: kart.lap };
+      kart.x = target.x; kart.y = target.y; kart.angle = target.angle;
+      kart.vx = target.vx; kart.vy = target.vy;
+      kart.progress = target.progress; kart.trackIndex = target.trackIndex; kart.lap = target.lap;
+      target.x = mine.x; target.y = mine.y; target.angle = mine.angle;
+      target.vx = mine.vx; target.vy = mine.vy;
+      target.progress = mine.progress; target.trackIndex = mine.trackIndex; target.lap = mine.lap;
+      kart.boostUntil = Math.max(kart.boostUntil, now + 0.5);
+    } else {
+      kart.boostUntil = now + 0.9;
+    }
   } else if (item === "slick") {
     race.slicks.push({
       x: kart.x - Math.cos(kart.angle) * 34,
@@ -147,6 +183,7 @@ export function aiMaybeUseItem(race, kart, dt, now) {
   const gapToPlayer = Math.hypot(kart.x - player.x, kart.y - player.y);
   const shouldUse =
     kart.item === "turbo" || kart.item === "shield" || kart.item === "star" || kart.item === "rocket" ||
+    kart.item === "storm" || kart.item === "swap" ||
     (kart.item === "coconut" && gapToPlayer < 330) ||
     (kart.item === "slick" && gapToPlayer < 260);
   if (shouldUse) {

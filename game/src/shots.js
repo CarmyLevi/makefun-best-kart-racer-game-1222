@@ -1,9 +1,9 @@
-// Deterministic screenshot staging (?shot=cover|menu|volcano|cup).
+// Deterministic screenshot staging (?shot=cover|menu|glacier|cup).
 // Every frame is the real renderer over a real race state whose lap,
 // position, timer, item slot and standings agree with the karts shown.
 import { rankKarts } from "./karts.js";
 import { createRace } from "./race.js";
-import { offsetPoint, setCircuit, START_LINE_DISTANCE, TRACK_LENGTH } from "./track.js";
+import { offsetPoint, START_LINE_DISTANCE, TRACK_LENGTH } from "./track.js";
 
 function place(kart, progress, lane, speed) {
   const p = offsetPoint(progress, lane);
@@ -20,76 +20,77 @@ function place(kart, progress, lane, speed) {
 function byName(race, name) {
   return race.karts.find((kart) => kart.racer.name === name);
 }
-function resetTo(race, circuitIndex) {
-  const fresh = createRace(7, circuitIndex);
+function resetTo(race, circuitIndex, options) {
+  const fresh = createRace(7, circuitIndex, undefined, options);
   Object.assign(race, fresh);
   race.selectedCircuit = circuitIndex;
 }
 
 export function stageShot(race, shot) {
   if (shot === "menu") {
-    resetTo(race, 0);
+    // Codex: six circuits, eight items, twelve karts, 200cc + mirror
+    // toggled ON, cup and ghost-trial buttons all named in one frame.
+    resetTo(race, 3, { cc: 200, mirror: true, ghost: false });
     race.phase = "menu";
-    race.selectedCircuit = 1;
+    race.selectedCircuit = 3;
     race.menuPulse = 0.4;
     return;
   }
-  if (shot === "volcano") {
-    // Ember Caldera lap 3: YOU starred in 3rd, rocket homing on SARI,
-    // eight karts spread around the lava circuit, minimap live.
-    resetTo(race, 1);
-    const base = START_LINE_DISTANCE + TRACK_LENGTH * 2 + TRACK_LENGTH * 0.34;
+  if (shot === "glacier") {
+    // Glacier Loop ghost trial, 200cc mirror: YOU chase the translucent
+    // best-lap GHOST on lap 3, STORM in hand, delta panel live.
+    resetTo(race, 3, { cc: 200, mirror: true, ghost: true });
+    const base = START_LINE_DISTANCE + TRACK_LENGTH * 2 + TRACK_LENGTH * 0.84;
     race.phase = "racing";
-    race.elapsed = 33.4;
-    place(byName(race, "BARA"), base + 330, -16, 206);
-    place(byName(race, "SARI"), base + 150, 20, 201);
+    race.elapsed = 31.8;
     const you = byName(race, "YOU");
-    place(you, base, -8, 268);
-    you.item = "rocket";
-    you.starUntil = race.elapsed + 5;
-    you.bestLapTime = 13.8;
-    you.lastLapTime = 14.1;
-    place(byName(race, "KIKO"), base - 240, 22, 196);
-    byName(race, "KIKO").drifting = true;
-    byName(race, "KIKO").driftCharge = 1.5;
-    byName(race, "KIKO").driftTier = 2;
-    place(byName(race, "MANGO"), base - 430, -20, 190);
-    const dewa = byName(race, "DEWA");
-    place(dewa, base - 580, 14, 70);
-    dewa.spinUntil = race.elapsed + 1;
-    dewa.spinAngle = 2.2;
-    place(byName(race, "NUSA"), base - 810, -12, 184);
-    place(byName(race, "TARA"), base - 1040, 18, 178);
-    const sari = byName(race, "SARI");
-    race.projectiles.push({
-      kind: "rocket", x: you.x + 70, y: you.y - 56, vx: 300, vy: -160,
-      angle: -0.5, owner: you, target: sari, bornAt: race.elapsed,
-    });
-    race.message = "STAR POWER!";
+    place(you, base, -8, 286);
+    you.item = "storm";
+    you.drifting = true;
+    you.driftCharge = 1.5;
+    you.driftTier = 2;
+    you.bestLapTime = 12.4;
+    you.lastLapTime = 12.9;
+    you.place = 1;
+    const ghostPoint = offsetPoint(base + 165, 14);
+    race.ghost.x = ghostPoint.x;
+    race.ghost.y = ghostPoint.y;
+    race.ghost.angle = ghostPoint.angle;
+    race.ghost.progress = base + 165;
+    race.ghost.delta = 0.8;
+    race.ghost.replay = [{ t: 0, x: ghostPoint.x, y: ghostPoint.y, angle: ghostPoint.angle }];
+    race.message = "GHOST +0.8s";
     race.messageUntil = race.elapsed + 3;
-    race.standings = rankKarts(race.karts);
+    race.standings = [you];
     return;
   }
   if (shot === "cup") {
-    // Cup final on Neon Terraces: YOU win race 3 and the cup points
-    // table (three races of points) crowns the champion.
-    resetTo(race, 2);
+    // Cup final on Sakura Harbor: YOU win race 6 of 6 and the cup
+    // points table (six races, twelve karts) crowns the champion.
+    resetTo(race, 5, { cc: 200, mirror: false, ghost: false });
     race.cup.active = true;
-    race.cup.index = 2;
+    race.cup.index = 5;
     race.cup.awarded = true;
-    race.cup.points = { YOU: 26, BARA: 22, SARI: 19, KIKO: 15, MANGO: 12, DEWA: 9, NUSA: 7, TARA: 4 };
+    race.cup.points = {
+      YOU: 74, BARA: 63, SARI: 57, KIKO: 48, MANGO: 42, DEWA: 36,
+      NUSA: 30, TARA: 24, OMBAK: 19, LARAS: 14, JAKA: 9, PUTRI: 5,
+    };
     race.cup.results = [
       { circuit: "REEF COAST", winner: "BARA", playerPlace: 2 },
       { circuit: "EMBER CALDERA", winner: "YOU", playerPlace: 1 },
-      { circuit: "NEON TERRACES", winner: "YOU", playerPlace: 1 },
+      { circuit: "NEON TERRACES", winner: "SARI", playerPlace: 3 },
+      { circuit: "GLACIER LOOP", winner: "YOU", playerPlace: 1 },
+      { circuit: "DUNE BAZAAR", winner: "YOU", playerPlace: 1 },
+      { circuit: "SAKURA HARBOR", winner: "YOU", playerPlace: 1 },
     ];
     const base = START_LINE_DISTANCE + TRACK_LENGTH * 5;
     race.phase = "finished";
-    race.elapsed = 76.4;
+    race.elapsed = 75.8;
     const order = [
-      ["YOU", 120, -14, 68.9], ["BARA", 40, 24, 70.6], ["SARI", -50, -26, 72.1],
-      ["KIKO", -160, 16, 73.8], ["MANGO", -280, -18, 75.2], ["DEWA", -400, 8, 76.4],
-      ["NUSA", -520, -10, 77.9], ["TARA", -640, 20, 79.5],
+      ["YOU", 120, -14, 61.2], ["BARA", 40, 24, 62.8], ["SARI", -50, -26, 64.1],
+      ["KIKO", -160, 16, 65.4], ["MANGO", -280, -18, 66.7], ["DEWA", -400, 8, 68.0],
+      ["NUSA", -520, -10, 69.3], ["TARA", -640, 20, 70.6], ["OMBAK", -760, -16, 71.9],
+      ["LARAS", -880, 12, 73.2], ["JAKA", -1000, -20, 74.5], ["PUTRI", -1120, 16, 75.8],
     ];
     for (const [name, ahead, lane, time] of order) {
       const kart = byName(race, name);
@@ -103,10 +104,10 @@ export function stageShot(race, shot) {
     race.standings = rankKarts(race.karts);
     return;
   }
-  // Cover (default): Reef Coast lap 2, all eight karts visible. BARA
+  // Cover (default): Reef Coast lap 2, all twelve karts visible. BARA
   // leads, YOU cut the signed shortcut in 2nd holding a ROCKET, blue
   // mini-turbo drift lit, standings/minimap/battle gap all live.
-  resetTo(race, 0);
+  resetTo(race, 0, { cc: 150, mirror: false, ghost: false });
   const base = START_LINE_DISTANCE + TRACK_LENGTH + TRACK_LENGTH * 0.58;
   race.phase = "racing";
   race.elapsed = 21.6;
@@ -122,13 +123,21 @@ export function stageShot(race, shot) {
   you.lastLapTime = 10.9;
   place(byName(race, "SARI"), base - 420, 24, 199);
   byName(race, "SARI").item = "shield";
-  place(byName(race, "KIKO"), base - 600, -22, 194);
+  place(byName(race, "KIKO"), base - 640, -22, 194);
   place(byName(race, "MANGO"), base - 780, 18, 188);
   place(byName(race, "DEWA"), base - 960, -8, 183);
   place(byName(race, "NUSA"), base - 1140, 16, 179);
-  place(byName(race, "TARA"), base - 1320, -16, 174);
+  place(byName(race, "TARA"), base - 1290, -16, 176);
+  place(byName(race, "OMBAK"), base - 1440, 20, 173);
+  const laras = byName(race, "LARAS");
+  place(laras, base - 1600, 16, 70);
+  laras.spinUntil = race.elapsed + 1;
+  laras.spinAngle = 2.0;
+  place(byName(race, "JAKA"), base - 1760, 14, 168);
+  place(byName(race, "PUTRI"), base - 1920, 14, 165);
+  // A STORM bolt just struck LARAS - the new item, visible mid-race.
+  race.bolts.push({ x: laras.x, y: laras.y, bornAt: race.elapsed });
   race.message = "SHORTCUT!";
   race.messageUntil = race.elapsed + 3;
   race.standings = rankKarts(race.karts);
-  void setCircuit;
 }
