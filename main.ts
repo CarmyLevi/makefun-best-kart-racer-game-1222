@@ -1,4 +1,5 @@
-// Rimba Reef Grand Prix — six karts, five laps, one sandy shortcut.
+// Rimba Reef Grand Prix v2 — eight karts, three circuits, CUP mode,
+// homing rocket + star comeback items, two-tier drift mini-turbo.
 // Entry hand-in for best-kart-racer-game-20261222-1600.
 // Copies game/ and screenshots/ beside this file into /output (or
 // MAKEFUN_OUTPUT_DIR locally) and writes dossier.json with the vendored
@@ -26,4 +27,4 @@ if (existsSync(join(here, "screenshots"))) {
   cpSync(join(here, "screenshots"), join(out, "screenshots"), { recursive: true });
 }
 writeFileSync(join(out, "dossier.json"), buildDossier(out, caps));
-console.log("rimba-reef: game, screenshots and dossier.json written to " + out);
+console.log("rimba-reef v2 (8 karts, 3 circuits, cup): game, screenshots and dossier.json written to " + out);

@@ -4,17 +4,18 @@
 [![rank](https://make.fun/badge/best-kart-racer-game-20261222-1600/CarmyLevi/makefun-best-kart-racer-game-1222/rank.svg)](https://make.fun/bounty/best-kart-racer-game-20261222-1600)
 [![reward](https://make.fun/badge/best-kart-racer-game-20261222-1600/CarmyLevi/makefun-best-kart-racer-game-1222/reward.svg)](https://make.fun/bounty/best-kart-racer-game-20261222-1600)
 
-An original coastal kart racer built for the [make.fun](https://make.fun/bounty/best-kart-racer-game-20261222-1600) bounty **best-kart-racer-game-20261222-1600**.
+An original kart racer built for the [make.fun](https://make.fun/bounty/best-kart-racer-game-20261222-1600) bounty **best-kart-racer-game-20261222-1600**.
 
-Six colour-coded karts race five laps around a reef island circuit shown whole in one frame: kerbed asphalt, a hairpin, an S-bend, and a signed sandy **shortcut** that cuts the S-bend for racers brave enough to leave the racing line. You start last on the grid and hunt the pack.
+**Eight colour-coded karts** race five laps on **three circuits** — Reef Coast, Ember Caldera (volcano) and Neon Terraces (night) — each shown whole in one frame with kerbed asphalt, a signed **shortcut**, and twelve glowing item orbs. Race one circuit, or run the **CUP**: all three in sequence with championship points (10-8-6-5-4-3-2-1) and a cup podium. You start 8th on the grid and hunt the pack.
 
 ## How to play
 
-- **WASD / arrow keys** — drive. **SHIFT** — drift through a corner; release a charged drift for a boost burst.
+- **1 / 2 / 3** pick a circuit in the menu, **C** starts the CUP, **Enter** starts the race.
+- **WASD / arrow keys** — drive. **SHIFT** — drift through a corner: hold for blue **mini-turbo**, keep holding for orange **super mini-turbo**, release to boost.
 - **E or mouse click** — use the held item. **P** pause, **R** restart, **M** mute.
-- Drive through glowing **★ crates** for a comeback item: **TURBO** boost, **COCONUT** thrown ahead (spins a rival exactly once), **KELP SLICK** dropped behind, or a **BUBBLE** shield that eats one hit. Trailing racers draw stronger items.
-- Grass is slow, kerbs rumble, shortcut sand is nearly as fast as asphalt.
-- Live HUD: lap counter, position, race timer, item slot, speed and full standings. First across the finish line after lap 5 wins; the results table shows every racer's time.
+- Drive through glowing **★ orbs** for one of six items: **TURBO** boost, **ROCKET** (homing — hunts the kart ahead), **STAR** (invincible, fast, ram rivals into a spin), **COCONUT** thrown ahead, **KELP SLICK** dropped behind, or a **BUBBLE** shield. Comeback weighting: 7th–8th draw STAR/ROCKET, the leader draws defence.
+- Grass is slow, kerbs rumble, every shortcut is fast if you commit.
+- Live HUD: lap counter, position, race timer, **best lap**, item slot, speed, **eight-kart standings**, **minimap with all eight karts**, and **battle gaps** to the kart ahead and behind. First across the finish after lap 5 wins the race; cup points across all three circuits decide the champion.
 
 ## Run locally
 
@@ -22,17 +23,17 @@ Six colour-coded karts race five laps around a reef island circuit shown whole i
 node serve.ts --port 8080
 ```
 
-Then open the local page in desktop Chrome. Screenshots are staged with `?shot=cover`, `?shot=grid`, `?shot=items` and `?shot=finish`.
+Then open the local page in desktop Chrome. Screenshots are staged with `?shot=cover`, `?shot=menu`, `?shot=volcano` and `?shot=cup`.
 
 ## Structure
 
-- `game/src/config.js` — racers, items, tuning and colours.
-- `game/src/track.js` — spline centerline, shortcut geometry, item crate rows, start grid.
-- `game/src/karts.js` — arcade kart physics, drift/boost, rival AI, collisions, ranking.
-- `game/src/items.js` — crate pickups, item effects, projectiles, slicks, one-spin hits.
-- `game/src/race.js` — race orchestration (countdown, laps, finish), DOM-free for testing.
-- `game/src/render.js` — canvas renderer for the island circuit and karts.
-- `game/src/hud.js` — HUD, standings, menu item gallery, countdown and results.
+- `game/src/config.js` — eight racers, six items, cup points, drift tiers, tuning.
+- `game/src/track.js` — three circuit splines, shortcuts, themes, orb rows, eight-kart grid.
+- `game/src/karts.js` — arcade kart physics, two-tier drift, lap timing, rival AI, battle gaps.
+- `game/src/items.js` — orb pickups, comeback draw, homing rocket, star, one-spin hits.
+- `game/src/race.js` — circuit/cup orchestration, countdown, laps, points, finish (DOM-free).
+- `game/src/render.js` — canvas renderer for the three themed circuits and karts.
+- `game/src/hud.js` — HUD, minimap, standings, circuit/cup menu, results and cup table.
 - `game/src/input.js` — keyboard and mouse input.
 - `game/src/audio.js` — generated WebAudio sound effects, no audio files.
 - `game/src/shots.js` — deterministic screenshot staging.
