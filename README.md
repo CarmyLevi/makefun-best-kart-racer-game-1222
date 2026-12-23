@@ -6,16 +6,17 @@
 
 An original kart racer built for the [make.fun](https://make.fun/bounty/best-kart-racer-game-20261222-1600) bounty **best-kart-racer-game-20261222-1600**.
 
-**Eight colour-coded karts** race five laps on **three circuits** — Reef Coast, Ember Caldera (volcano) and Neon Terraces (night) — each shown whole in one frame with kerbed asphalt, a signed **shortcut**, and twelve glowing item orbs. Race one circuit, or run the **CUP**: all three in sequence with championship points (10-8-6-5-4-3-2-1) and a cup podium. You start 8th on the grid and hunt the pack.
+**Twelve colour-coded karts** (YOU, BARA, SARI, KIKO, MANGO, DEWA, NUSA, TARA, OMBAK, LARAS, JAKA, PUTRI) race five laps on **six circuits** — Reef Coast, Ember Caldera (volcano), Neon Terraces (night), Glacier Loop (ice), Dune Bazaar (desert) and Sakura Harbor — each shown whole in one frame with kerbed asphalt, a signed **shortcut**, and twelve glowing item orbs. Race one circuit, run the **CUP** (all six in sequence, championship points 15-12-10-8-6-5-4-3-2-1-1-0), or chase your own recorded best lap in the **GHOST TRIAL**. Toggle **200cc** for faster karts and **MIRROR** to flip any circuit left-right. You start 12th on the grid and hunt the pack.
 
 ## How to play
 
-- **1 / 2 / 3** pick a circuit in the menu, **C** starts the CUP, **Enter** starts the race.
+- **1–6** pick a circuit in the codex menu, **C** starts the six-circuit CUP, **G** starts the GHOST TRIAL, **F** toggles 150/200cc, **B** toggles MIRROR, **Enter** starts the race.
 - **WASD / arrow keys** — drive. **SHIFT** — drift through a corner: hold for blue **mini-turbo**, keep holding for orange **super mini-turbo**, release to boost.
 - **E or mouse click** — use the held item. **P** pause, **R** restart, **M** mute.
-- Drive through glowing **★ orbs** for one of six items: **TURBO** boost, **ROCKET** (homing — hunts the kart ahead), **STAR** (invincible, fast, ram rivals into a spin), **COCONUT** thrown ahead, **KELP SLICK** dropped behind, or a **BUBBLE** shield. Comeback weighting: 7th–8th draw STAR/ROCKET, the leader draws defence.
+- Drive through glowing **★ orbs** for one of eight items: **TURBO** boost, **ROCKET** (homing — hunts the kart ahead), **STAR** (invincible, fast, ram rivals into a spin), **COCONUT** thrown ahead, **KELP SLICK** dropped behind, **BUBBLE** shield, **STORM** (lightning strikes the kart ahead), or **SWAP** (trade places with the kart ahead). Comeback weighting: 9th–12th draw STAR/ROCKET/STORM/SWAP, the leader draws defence.
+- **Ghost trial:** lap 1 you chase a pace ghost; your lap is recorded and replayed as the translucent GHOST kart, with a live delta — race your own best lap.
 - Grass is slow, kerbs rumble, every shortcut is fast if you commit.
-- Live HUD: lap counter, position, race timer, **best lap**, item slot, speed, **eight-kart standings**, **minimap with all eight karts**, and **battle gaps** to the kart ahead and behind. First across the finish after lap 5 wins the race; cup points across all three circuits decide the champion.
+- Live HUD: lap counter, position, race timer, **best lap**, item slot, speed, **twelve-kart standings**, **minimap with all twelve karts**, and **battle gaps** to the kart ahead and behind. First across the finish after lap 5 wins the race; cup points across all six circuits decide the champion.
 
 ## Run locally
 
@@ -23,17 +24,17 @@ An original kart racer built for the [make.fun](https://make.fun/bounty/best-kar
 node serve.ts --port 8080
 ```
 
-Then open the local page in desktop Chrome. Screenshots are staged with `?shot=cover`, `?shot=menu`, `?shot=volcano` and `?shot=cup`.
+Then open the local page in desktop Chrome. Screenshots are staged with `?shot=cover`, `?shot=menu`, `?shot=glacier` and `?shot=cup`.
 
 ## Structure
 
-- `game/src/config.js` — eight racers, six items, cup points, drift tiers, tuning.
-- `game/src/track.js` — three circuit splines, shortcuts, themes, orb rows, eight-kart grid.
+- `game/src/config.js` — twelve racers, eight items, cup points, speed classes, drift tiers, tuning.
+- `game/src/track.js` — six circuit splines, shortcuts, themes, mirror flip, orb rows, twelve-kart grid.
 - `game/src/karts.js` — arcade kart physics, two-tier drift, lap timing, rival AI, battle gaps.
-- `game/src/items.js` — orb pickups, comeback draw, homing rocket, star, one-spin hits.
-- `game/src/race.js` — circuit/cup orchestration, countdown, laps, points, finish (DOM-free).
-- `game/src/render.js` — canvas renderer for the three themed circuits and karts.
-- `game/src/hud.js` — HUD, minimap, standings, circuit/cup menu, results and cup table.
+- `game/src/items.js` — orb pickups, comeback draw, homing rocket, star, storm, swap, one-spin hits.
+- `game/src/race.js` — circuit/cup/ghost-trial orchestration, 200cc/mirror options, points, finish (DOM-free).
+- `game/src/render.js` — canvas renderer for the six themed circuits, karts, ghost and storm bolts.
+- `game/src/hud.js` — HUD, minimap, standings, codex menu, results and cup table.
 - `game/src/input.js` — keyboard and mouse input.
 - `game/src/audio.js` — generated WebAudio sound effects, no audio files.
 - `game/src/shots.js` — deterministic screenshot staging.
