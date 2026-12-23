@@ -1,5 +1,6 @@
-// Rimba Reef Grand Prix v3 — twelve karts, six circuits, six-race CUP,
-// ghost time-trial, 200cc + mirror, eight items incl. STORM and SWAP.
+// Rimba Reef Grand Prix v4 — twelve karts, eight circuits, cup ×8,
+// ramp air tricks, slipstream drafting, ghost time-trial, 200cc +
+// mirror, ten items incl. MAGNET and PHANTOM.
 // Entry hand-in for best-kart-racer-game-20261222-1600.
 // Copies game/ and screenshots/ beside this file into /output (or
 // MAKEFUN_OUTPUT_DIR locally) and writes dossier.json with the vendored
@@ -27,4 +28,4 @@ if (existsSync(join(here, "screenshots"))) {
   cpSync(join(here, "screenshots"), join(out, "screenshots"), { recursive: true });
 }
 writeFileSync(join(out, "dossier.json"), buildDossier(out, caps));
-console.log("rimba-reef v3 (12 karts, 6 circuits, cup x6, ghost trial, 200cc mirror): game, screenshots and dossier.json written to " + out);
+console.log("rimba-reef v4 (12 karts, 8 circuits, cup x8, ramp air tricks, slipstream, ghost trial, 200cc mirror, 10 items): game, screenshots and dossier.json written to " + out);
