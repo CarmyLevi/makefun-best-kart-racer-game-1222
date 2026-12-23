@@ -1,6 +1,8 @@
-// Deterministic screenshot staging (?shot=cover|menu|glacier|cup).
+// Deterministic screenshot staging (?shot=cover|menu|monsoon|cup).
 // Every frame is the real renderer over a real race state whose lap,
-// position, timer, item slot and standings agree with the karts shown.
+// position, timer, item slot, slipstream meter and standings agree
+// with the karts shown. Cover: YOU airborne off the shortcut ramp,
+// air trick flipping, slipstream charging behind BARA.
 import { rankKarts } from "./karts.js";
 import { createRace } from "./race.js";
 import { offsetPoint, START_LINE_DISTANCE, TRACK_LENGTH } from "./track.js";
@@ -28,29 +30,33 @@ function resetTo(race, circuitIndex, options) {
 
 export function stageShot(race, shot) {
   if (shot === "menu") {
-    // Codex: six circuits, eight items, twelve karts, 200cc + mirror
-    // toggled ON, cup and ghost-trial buttons all named in one frame.
-    resetTo(race, 3, { cc: 200, mirror: true, ghost: false });
+    // Codex: eight true-shape circuits, ten items, twelve karts,
+    // 200cc + mirror ON, cup ×8 and ghost buttons in one frame.
+    resetTo(race, 7, { cc: 200, mirror: true, ghost: false });
     race.phase = "menu";
-    race.selectedCircuit = 3;
+    race.selectedCircuit = 7;
     race.menuPulse = 0.4;
     return;
   }
-  if (shot === "glacier") {
-    // Glacier Loop ghost trial, 200cc mirror: YOU chase the translucent
-    // best-lap GHOST on lap 3, STORM in hand, delta panel live.
-    resetTo(race, 3, { cc: 200, mirror: true, ghost: true });
-    const base = START_LINE_DISTANCE + TRACK_LENGTH * 2 + TRACK_LENGTH * 0.84;
+  if (shot === "monsoon" || shot === "glacier") {
+    // Monsoon Market ghost trial in the rain, 200cc mirror: YOU chase
+    // the translucent best-lap GHOST on lap 3, PHANTOM active, delta live.
+    resetTo(race, 6, { cc: 200, mirror: true, ghost: true });
+    const base = START_LINE_DISTANCE + TRACK_LENGTH * 2 + TRACK_LENGTH * 0.85;
     race.phase = "racing";
-    race.elapsed = 31.8;
+    race.elapsed = 36.4;
     const you = byName(race, "YOU");
-    place(you, base, -8, 286);
-    you.item = "storm";
+    // Staged a little further down the curve, clear of the item-orb
+    // cluster, so the PHANTOM callout and name pill both read clean.
+    place(you, base + 50, 16, 286);
+    you.item = "magnet";
+    you.phantomUntil = race.elapsed + 3;
     you.drifting = true;
     you.driftCharge = 1.5;
     you.driftTier = 2;
     you.bestLapTime = 12.4;
     you.lastLapTime = 12.9;
+    you.lapStartedAt = race.elapsed - 9.9;
     you.place = 1;
     const ghostPoint = offsetPoint(base + 165, 14);
     race.ghost.x = ghostPoint.x;
@@ -65,15 +71,15 @@ export function stageShot(race, shot) {
     return;
   }
   if (shot === "cup") {
-    // Cup final on Sakura Harbor: YOU win race 6 of 6 and the cup
-    // points table (six races, twelve karts) crowns the champion.
-    resetTo(race, 5, { cc: 200, mirror: false, ghost: false });
+    // Cup final on Aurora Ridge: YOU win race 8 of 8 under the aurora
+    // and the cup points table (eight races, twelve karts) crowns YOU.
+    resetTo(race, 7, { cc: 200, mirror: false, ghost: false });
     race.cup.active = true;
-    race.cup.index = 5;
+    race.cup.index = 7;
     race.cup.awarded = true;
     race.cup.points = {
-      YOU: 74, BARA: 63, SARI: 57, KIKO: 48, MANGO: 42, DEWA: 36,
-      NUSA: 30, TARA: 24, OMBAK: 19, LARAS: 14, JAKA: 9, PUTRI: 5,
+      YOU: 98, BARA: 84, SARI: 76, KIKO: 64, MANGO: 55, DEWA: 47,
+      NUSA: 39, TARA: 32, OMBAK: 25, LARAS: 18, JAKA: 12, PUTRI: 7,
     };
     race.cup.results = [
       { circuit: "REEF COAST", winner: "BARA", playerPlace: 2 },
@@ -81,7 +87,9 @@ export function stageShot(race, shot) {
       { circuit: "NEON TERRACES", winner: "SARI", playerPlace: 3 },
       { circuit: "GLACIER LOOP", winner: "YOU", playerPlace: 1 },
       { circuit: "DUNE BAZAAR", winner: "YOU", playerPlace: 1 },
-      { circuit: "SAKURA HARBOR", winner: "YOU", playerPlace: 1 },
+      { circuit: "SAKURA HARBOR", winner: "BARA", playerPlace: 2 },
+      { circuit: "MONSOON MARKET", winner: "YOU", playerPlace: 1 },
+      { circuit: "AURORA RIDGE", winner: "YOU", playerPlace: 1 },
     ];
     const base = START_LINE_DISTANCE + TRACK_LENGTH * 5;
     race.phase = "finished";
@@ -99,45 +107,84 @@ export function stageShot(race, shot) {
       kart.finishedAt = time;
     }
     const you = byName(race, "YOU");
-    you.bestLapTime = 13.2;
+    you.bestLapTime = 11.8;
     you.boostUntil = race.elapsed + 2;
     race.standings = rankKarts(race.karts);
     return;
   }
-  // Cover (default): Reef Coast lap 2, all twelve karts visible. BARA
-  // leads, YOU cut the signed shortcut in 2nd holding a ROCKET, blue
-  // mini-turbo drift lit, standings/minimap/battle gap all live.
+  // Cover (default): Reef Coast lap 2, all twelve karts visible and
+  // all on lap 2. BARA leads out of the shortcut; YOU are AIRBORNE off
+  // its chevron ramp in 2nd, mid air-trick flip with separated shadow,
+  // SLIPSTREAM meter at 78% in BARA's wake, ROCKET in hand. Behind:
+  // KIKO's MAGNET tether steals SARI's boost, TARA phases as PHANTOM,
+  // a STORM bolt spins LARAS. Standings/minimap/gaps/sector all agree.
   resetTo(race, 0, { cc: 150, mirror: false, ghost: false });
-  const base = START_LINE_DISTANCE + TRACK_LENGTH + TRACK_LENGTH * 0.58;
+  const base = START_LINE_DISTANCE + TRACK_LENGTH + TRACK_LENGTH * 0.66;
   race.phase = "racing";
-  race.elapsed = 21.6;
-  place(byName(race, "BARA"), base + 150, -18, 205);
+  race.elapsed = 17.7;
+  const bara = byName(race, "BARA");
+  place(bara, base + 140, -14, 208);
+  bara.x = 508; bara.y = 172; bara.angle = Math.PI - 0.04;
   const you = byName(race, "YOU");
   place(you, base, 0, 252);
-  you.x = 664; you.y = 138; you.angle = Math.PI + 0.08;
+  you.x = 648; you.y = 162; you.angle = Math.PI + 0.05;
+  you.airborne = true;
+  you.airStartedAt = race.elapsed - 0.35;
+  you.airUntil = race.elapsed + 0.5;
+  you.airHeight = 0.92;
+  you.trickDone = true;
+  you.trickAt = race.elapsed + 0.18;
+  you.slipMeter = 0.78;
+  you.slipTarget = "BARA";
   you.item = "rocket";
-  you.drifting = true;
-  you.driftCharge = 0.95;
-  you.driftTier = 1;
   you.bestLapTime = 10.9;
   you.lastLapTime = 10.9;
-  place(byName(race, "SARI"), base - 420, 24, 199);
-  byName(race, "SARI").item = "shield";
-  place(byName(race, "KIKO"), base - 640, -22, 194);
-  place(byName(race, "MANGO"), base - 780, 18, 188);
-  place(byName(race, "DEWA"), base - 960, -8, 183);
-  place(byName(race, "NUSA"), base - 1140, 16, 179);
-  place(byName(race, "TARA"), base - 1290, -16, 176);
-  place(byName(race, "OMBAK"), base - 1440, 20, 173);
+  you.lapStartedAt = race.elapsed - 6.8;
+  const sari = byName(race, "SARI");
+  place(sari, base - 320, -34, 199);
+  sari.x = 852; sari.y = 202; sari.angle = Math.PI + 0.3;
+  sari.item = "shield";
+  sari.magnetUntil = race.elapsed + 1;
+  const kiko = byName(race, "KIKO");
+  place(kiko, base - 460, -22, 214);
+  kiko.x = 962; kiko.y = 276; kiko.angle = 2.25;
+  kiko.boostUntil = race.elapsed + 1.2;
+  race.magnets.push({ from: kiko, to: sari, bornAt: race.elapsed });
+  const mango = byName(race, "MANGO");
+  place(mango, base - 680, 10, 188);
+  mango.x = 1046; mango.y = 404; mango.angle = 1.85;
+  // Tail pack spread by hand along the right curve and bottom
+  // straight: every name pill clears its neighbours, the PHANTOM
+  // callout, the STORM bolt and the bottom HUD panels, while the
+  // progress values keep standings/laps exactly as ranked.
+  const dewa = byName(race, "DEWA");
+  place(dewa, base - 830, -8, 183);
+  dewa.x = 1000; dewa.y = 484; dewa.angle = 2.05;
+  const nusa = byName(race, "NUSA");
+  place(nusa, base - 970, 16, 179);
+  nusa.x = 1062; nusa.y = 544;
+  const tara = byName(race, "TARA");
+  place(tara, base - 1080, -16, 196);
+  tara.x = 912; tara.y = 588;
+  tara.phantomUntil = race.elapsed + 3;
+  const ombak = byName(race, "OMBAK");
+  place(ombak, base - 1180, 20, 173);
+  ombak.x = 866; ombak.y = 636;
   const laras = byName(race, "LARAS");
-  place(laras, base - 1600, 16, 70);
+  place(laras, base - 1280, -24, 70);
+  laras.x = 732; laras.y = 594;
   laras.spinUntil = race.elapsed + 1;
   laras.spinAngle = 2.0;
-  place(byName(race, "JAKA"), base - 1760, 14, 168);
-  place(byName(race, "PUTRI"), base - 1920, 14, 165);
-  // A STORM bolt just struck LARAS - the new item, visible mid-race.
-  race.bolts.push({ x: laras.x, y: laras.y, bornAt: race.elapsed });
-  race.message = "SHORTCUT!";
-  race.messageUntil = race.elapsed + 3;
+  const jaka = byName(race, "JAKA");
+  place(jaka, base - 1380, 14, 168);
+  jaka.x = 620; jaka.y = 618;
+  const putri = byName(race, "PUTRI");
+  place(putri, base - 1480, 14, 165);
+  putri.x = 508; putri.y = 636;
+  // A STORM bolt just struck LARAS, staged into the gap between her
+  // name pill and OMBAK's so neither label is covered.
+  race.bolts.push({ x: laras.x + 48, y: laras.y, bornAt: race.elapsed });
+  race.message = "";
+  race.messageUntil = 0;
   race.standings = rankKarts(race.karts);
 }

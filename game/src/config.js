@@ -1,5 +1,6 @@
-// Rimba Reef Grand Prix v3 - shared constants: canvas, twelve racers,
-// eight items, six-circuit cup, ghost trial, 200cc/mirror, drift tiers.
+// Rimba Reef Grand Prix v4 - shared constants: canvas, twelve racers,
+// ten items, eight-circuit cup, ramp air tricks, slipstream drafting,
+// ghost trial, 200cc/mirror, two-tier drift mini-turbo.
 export const VIEW = { width: 1280, height: 800 };
 export const RACE = {
   laps: 5,
@@ -37,8 +38,10 @@ export const ITEMS = {
   shield: { id: "shield", label: "BUBBLE", icon: "◎", color: "#8ecae6", blurb: "Shield blocks one hit" },
   storm: { id: "storm", label: "STORM", icon: "ϟ", color: "#b388ff", blurb: "Lightning strikes kart ahead" },
   swap: { id: "swap", label: "SWAP", icon: "⇄", color: "#70d6ff", blurb: "Trade places with kart ahead" },
+  magnet: { id: "magnet", label: "MAGNET", icon: "∩", color: "#ef476f", blurb: "Steal boost off rival ahead" },
+  phantom: { id: "phantom", label: "PHANTOM", icon: "◐", color: "#9d7bff", blurb: "Phase through karts + hazards" },
 };
-export const ITEM_ORDER = ["turbo", "rocket", "star", "coconut", "slick", "shield", "storm", "swap"];
+export const ITEM_ORDER = ["turbo", "rocket", "star", "coconut", "slick", "shield", "storm", "swap", "magnet", "phantom"];
 export const CUP_POINTS = [15, 12, 10, 8, 6, 5, 4, 3, 2, 1, 1, 0];
 export const DRIFT_TIERS = [
   { charge: 0.55, name: "MINI-TURBO", color: "#4cc9f0", boost: 0.75 },

@@ -1,10 +1,12 @@
-// Race orchestration v3: six-circuit CUP, ghost time-trial with a
-// recorded best-lap replay, 200cc and mirror options, countdown, laps,
-// places, item traffic and the finish. Pure logic (no DOM) so the Node
-// test can drive whole races, a whole cup and a ghost trial.
+// Race orchestration v4: eight-circuit CUP, ghost time-trial with a
+// recorded best-lap replay, ramp air tricks, slipstream drafting,
+// 200cc and mirror options, countdown, laps, places, item traffic and
+// the finish. Pure logic (no DOM) so the Node test can drive whole
+// races, a whole cup and a ghost trial.
 import { CUP_POINTS, RACE, SPEED_CLASSES } from "./config.js";
 import { aiInput, collideKarts, createKarts, driveKart, rankKarts } from "./karts.js";
 import { aiMaybeUseItem, applyHit, seededRandom, updateItemBoxes, updateProjectiles, useItem } from "./items.js";
+import { updateSlipstream } from "./slipstream.js";
 import { buildItemBoxes, CIRCUITS, circuitIndex, nearestTrackPointGlobal, offsetPoint, setCircuit, setMirror, START_LINE_DISTANCE, TRACK_LENGTH } from "./track.js";
 
 export function freshCup() {
@@ -31,6 +33,7 @@ export function createRace(seed, circuitIdx, cup, options) {
     projectiles: [],
     slicks: [],
     bolts: [],
+    magnets: [],
     // Ghost trial: a translucent pace ghost on lap 1, then a replay
     // of your own recorded best lap to chase on every lap after.
     ghost: opts.ghost ? { x: 0, y: 0, angle: 0, progress: START_LINE_DISTANCE - 40, replay: null, trail: [], sampleAt: 0, delta: 0 } : null,
@@ -59,12 +62,12 @@ export function startRace(race, options) {
   race.standings = rankKarts(race.karts);
 }
 export function startCup(race) {
-  // GRAND CUP: all six circuits in sequence, points every race.
+  // GRAND CUP: all eight circuits in sequence, points every race.
   const cup = freshCup();
   cup.active = true;
   cup.index = 0;
   startRace(race, { circuit: 0, cup, options: { ghost: false } });
-  race.message = "CUP RACE 1/6";
+  race.message = "CUP RACE 1/" + CIRCUITS.length;
   race.messageUntil = 2;
 }
 // Ghost time-trial: you alone against the ghost on the picked circuit.
@@ -92,7 +95,7 @@ export function awardCupPoints(race) {
   });
   return cupStandings(race.cup);
 }
-// After a cup race: next circuit, or the cup is complete after race 6.
+// After a cup race: next circuit, or the cup is complete after race 8.
 export function advanceCup(race) {
   if (!race.cup.active) return false;
   awardCupPoints(race);
@@ -159,7 +162,20 @@ export function stepRace(race, playerInput, dt) {
     driveKart(kart, input, dt, now);
   }
   if (race.ghost) updateGhost(race, dt, now);
+  // Slipstream drafting charges behind rivals and bursts into boost;
+  // a clean air-trick landing toasts its boost for the player.
+  updateSlipstream(race, dt, now);
+  const me = race.karts[0];
+  if (Math.abs(me.lastTrickAt - now) < dt * 1.5) {
+    race.message = "AIR TRICK +BOOST!";
+    race.messageUntil = now + 1.6;
+    race.events.push({ kind: "airtrick", kart: me, at: now });
+  } else if (race.events.some((e) => e.kind === "slipstream" && e.kart.isPlayer && Math.abs(e.at - now) < dt * 1.5)) {
+    race.message = "SLIPSTREAM BOOST!";
+    race.messageUntil = now + 1.6;
+  }
   race.bolts = (race.bolts || []).filter((bolt) => now - bolt.bornAt < 0.45);
+  race.magnets = (race.magnets || []).filter((m) => now - m.bornAt < 1.2);
   collideKarts(race.karts, now, (victim) => applyHit(race, victim, "star", now));
   updateItemBoxes(race, now);
   updateProjectiles(race, dt, now);

@@ -1,9 +1,10 @@
-// HUD and overlays v3: lap/position/time/best-lap, twelve-kart
-// standings, live minimap with battle gaps, item slot, codex menu
-// (six circuits, eight items, twelve karts, cup/ghost/200cc/mirror),
-// countdown, and results with cup points podium.
+// HUD and overlays v4: lap/position/time/best-lap, twelve-kart
+// standings, live minimap with battle gaps, item slot, SLIPSTREAM
+// meter with sector split, small toast messages, codex menu (eight
+// circuits with true-shape previews, ten items, twelve karts,
+// cup/ghost/200cc/mirror), countdown, results with cup points podium.
 import { COLORS, ITEMS, ITEM_ORDER, RACERS, RACE, formatRaceTime, ordinal } from "./config.js";
-import { battleGaps } from "./karts.js";
+import { battleGaps, sectorSplit } from "./karts.js";
 import { cupStandings } from "./race.js";
 import { roundRect } from "./render.js";
 import { buildCenterline, CENTERLINE, CIRCUITS } from "./track.js";
@@ -78,7 +79,7 @@ export function drawHud(ctx, race, now) {
   ctx.fillStyle = "#8ecae6";
   ctx.font = "800 14px system-ui, sans-serif";
   const modeLabel = race.options.ghost ? " · GHOST TRIAL"
-    : race.cup.active ? " · CUP RACE " + (race.cup.index + 1) + "/6" : " · SINGLE RACE";
+    : race.cup.active ? " · CUP RACE " + (race.cup.index + 1) + "/" + CIRCUITS.length : " · SINGLE RACE";
   const tuneLabel = " · " + race.options.cc + "cc" + (race.options.mirror ? " · MIRROR" : "");
   ctx.fillText(circuit.name + modeLabel + tuneLabel, 38, 108);
 
@@ -96,7 +97,7 @@ export function drawHud(ctx, race, now) {
     ctx.font = "700 16px system-ui, sans-serif";
     ctx.fillText(race.ghost.replay ? "Chasing your best lap" : "Pace ghost · lap 1", 1062, 116);
     ctx.fillText("Best lap " + (player.bestLapTime ? formatRaceTime(player.bestLapTime) : "--.-"), 1062, 146);
-    ctx.fillText("Lap " + player.lap + "/" + RACE.laps + " · " + circuit.name, 1062, 176);
+    ctx.fillText("Lap " + player.lap + "/" + RACE.laps + " · " + race.options.cc + "cc" + (race.options.mirror ? " mirror" : ""), 1062, 176);
   } else {
     ctx.fillText("STANDINGS · 12 KARTS", 1062, 42);
   }
@@ -187,6 +188,42 @@ export function drawHud(ctx, race, now) {
   ctx.font = "600 13px system-ui, sans-serif";
   ctx.fillText(race.options.ghost ? "ghost delta" : "battle gap", 524, 770);
 
+  // Slipstream meter + sector split, bottom centre-right.
+  panel(ctx, 646, 664, 286, 118);
+  ctx.fillStyle = "#8ecae6";
+  ctx.font = "800 16px system-ui, sans-serif";
+  ctx.fillText("SLIPSTREAM", 664, 692);
+  const meter = Math.max(0, Math.min(1, player.slipMeter || 0));
+  const bursting = now < (player.slipBurstUntil || 0);
+  ctx.textAlign = "right";
+  ctx.fillStyle = bursting ? "#06d6a0" : "#ffd60a";
+  ctx.font = "900 17px system-ui, sans-serif";
+  ctx.fillText(bursting ? "BOOST!" : Math.round(meter * 100) + "%", 914, 692);
+  ctx.textAlign = "left";
+  roundRect(ctx, 664, 702, 250, 20, 10);
+  ctx.fillStyle = "rgba(255,255,255,0.16)";
+  ctx.fill();
+  if (meter > 0.01 || bursting) {
+    roundRect(ctx, 664, 702, Math.max(20, 250 * (bursting ? 1 : meter)), 20, 10);
+    ctx.fillStyle = bursting ? "#06d6a0" : "#4cc9f0";
+    ctx.fill();
+  }
+  ctx.fillStyle = "#b8d8ea";
+  ctx.font = "600 14px system-ui, sans-serif";
+  ctx.fillText(
+    player.airborne ? "AIRBORNE · SHIFT = AIR TRICK!"
+      : player.slipTarget ? "Drafting " + player.slipTarget + " — hold the wake!"
+      : "Tail a rival to charge the draft",
+    664, 744,
+  );
+  const split = sectorSplit(player, race.elapsed);
+  ctx.font = "800 15px system-ui, sans-serif";
+  ctx.fillStyle = split.delta === null ? "#b8d8ea" : split.delta <= 0 ? "#06d6a0" : "#ef476f";
+  ctx.fillText(
+    "SECTOR S" + split.sector + (split.delta === null ? "" : " · " + (split.delta <= 0 ? "" : "+") + split.delta.toFixed(1) + "s vs best"),
+    664, 768,
+  );
+
   // Speed + controls.
   panel(ctx, 946, 688, 316, 94);
   ctx.fillStyle = "#fff";
@@ -199,18 +236,23 @@ export function drawHud(ctx, race, now) {
   ctx.textAlign = "left";
   ctx.fillStyle = "#b8d8ea";
   ctx.font = "600 15px system-ui, sans-serif";
-  ctx.fillText("WASD drive · SHIFT drift · E item", 966, 766);
+  ctx.fillText("WASD drive · SHIFT drift/trick · E item", 966, 766);
 
   if (race.message && now < race.messageUntil) {
+    // Small toast pill under the top HUD - never a giant centre banner
+    // hiding the track mid-race.
     ctx.save();
-    ctx.translate(640, 404);
-    ctx.font = "900 54px system-ui, sans-serif";
-    ctx.textAlign = "center";
-    ctx.lineWidth = 10;
-    ctx.strokeStyle = "#0a2540";
-    ctx.strokeText(race.message, 0, 0);
+    ctx.font = "900 27px system-ui, sans-serif";
+    const w = ctx.measureText(race.message).width + 44;
+    roundRect(ctx, 640 - w / 2, 126, w, 42, 21);
+    ctx.fillStyle = "rgba(10,37,64,0.92)";
+    ctx.fill();
+    ctx.strokeStyle = "#ffd60a";
+    ctx.lineWidth = 3;
+    ctx.stroke();
     ctx.fillStyle = "#ffd60a";
-    ctx.fillText(race.message, 0, 0);
+    ctx.textAlign = "center";
+    ctx.fillText(race.message, 640, 156);
     ctx.restore();
   }
 }
@@ -236,33 +278,68 @@ export function drawCountdown(ctx, race) {
   ctx.restore();
 }
 function drawCircuitCard(ctx, circuit, x, y, selected) {
-  roundRect(ctx, x, y, 350, 118, 16);
+  const w = 268;
+  const h = 106;
+  roundRect(ctx, x, y, w, h, 14);
   ctx.fillStyle = selected ? "rgba(255,214,10,0.28)" : "rgba(255,255,255,0.10)";
   ctx.fill();
   ctx.strokeStyle = selected ? "#ffd60a" : "rgba(255,255,255,0.4)";
   ctx.lineWidth = selected ? 5 : 2;
   ctx.stroke();
+  // True-shape preview: the circuit's own centreline polyline, fitted
+  // to the card, with its shortcut dashed and ramp pad chevroned -
+  // every silhouette is visibly different (no more matching ovals).
   const line = buildCenterline(circuit);
+  let minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity;
+  for (const p of line.points) {
+    if (p.x < minX) minX = p.x;
+    if (p.x > maxX) maxX = p.x;
+    if (p.y < minY) minY = p.y;
+    if (p.y > maxY) maxY = p.y;
+  }
+  const scale = Math.min(216 / (maxX - minX), 52 / (maxY - minY));
+  const ox = x + w / 2 - ((minX + maxX) / 2) * scale;
+  const oy = y + 31 - ((minY + maxY) / 2) * scale;
+  const map = (px, py) => [ox + px * scale, oy + py * scale];
   ctx.save();
   ctx.beginPath();
-  for (let i = 0; i < line.points.length; i += 8) {
-    const px = x + 75 + (line.points[i].x / 1280) * 200;
-    const py = y + 4 + (line.points[i].y / 800) * 62;
+  for (let i = 0; i < line.points.length; i += 6) {
+    const [px, py] = map(line.points[i].x, line.points[i].y);
     if (i === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
   }
   ctx.closePath();
   ctx.strokeStyle = circuit.theme.accent;
-  ctx.lineWidth = 6;
+  ctx.lineWidth = 5;
   ctx.lineJoin = "round";
   ctx.stroke();
+  const s = circuit.shortcut;
+  ctx.setLineDash([4, 3]);
+  ctx.strokeStyle = "#ffffff";
+  ctx.lineWidth = 2.5;
+  ctx.beginPath();
+  let [sx, sy] = map(s.from.x, s.from.y);
+  ctx.moveTo(sx, sy);
+  [sx, sy] = map(s.via.x, s.via.y);
+  ctx.lineTo(sx, sy);
+  [sx, sy] = map(s.to.x, s.to.y);
+  ctx.lineTo(sx, sy);
+  ctx.stroke();
+  ctx.setLineDash([]);
+  const rampX = s.from.x + (s.via.x - s.from.x) * 0.45;
+  const rampY = s.from.y + (s.via.y - s.from.y) * 0.45;
+  const [rx, ry] = map(rampX, rampY);
+  ctx.fillStyle = "#ffd60a";
+  ctx.font = "900 13px system-ui, sans-serif";
+  ctx.textAlign = "center";
+  ctx.fillText("»", rx, ry + 4);
   ctx.restore();
   ctx.textAlign = "center";
   ctx.fillStyle = "#fff";
-  ctx.font = "900 20px system-ui, sans-serif";
-  ctx.fillText(circuit.short, x + 175, y + 90);
+  ctx.font = "900 17px system-ui, sans-serif";
+  ctx.fillText(circuit.short, x + w / 2, y + 80);
   ctx.fillStyle = "#b8d8ea";
-  ctx.font = "600 14px system-ui, sans-serif";
-  ctx.fillText(circuit.tagline, x + 175, y + 110);
+  ctx.font = "600 12.5px system-ui, sans-serif";
+  ctx.fillText(circuit.tagline, x + w / 2, y + 98);
 }
 // Codex menu: every circuit, item and kart named in one frame, plus
 // the mode toggles - the depth proof behind the cover.
@@ -276,27 +353,27 @@ export function drawMenu(ctx, race) {
   ctx.fillText("RIMBA REEF GRAND PRIX", 640, 82);
   ctx.fillStyle = "#b8d8ea";
   ctx.font = "700 21px system-ui, sans-serif";
-  ctx.fillText("12 karts · 5 laps · 6 circuits · 8 items · cup · ghost trial · 200cc · mirror", 640, 112);
+  ctx.fillText("12 karts · 5 laps · 8 circuits · 10 items · ramp air tricks · slipstream · cup ×8 · ghost · 200cc · mirror", 640, 112);
   CIRCUITS.forEach((circuit, i) => {
-    drawCircuitCard(ctx, circuit, 100 + (i % 3) * 370, 128 + Math.floor(i / 3) * 130, race.selectedCircuit === i);
+    drawCircuitCard(ctx, circuit, 92 + (i % 4) * 282, 124 + Math.floor(i / 4) * 116, race.selectedCircuit === i);
   });
-  // Eight-item gallery.
+  // Ten-item gallery.
   ITEM_ORDER.forEach((id, i) => {
     const item = ITEMS[id];
-    const x = 100 + i * 136;
+    const x = 92 + i * 111;
     ctx.fillStyle = item.color;
-    roundRect(ctx, x, 396, 128, 76, 14);
+    roundRect(ctx, x, 362, 103, 72, 13);
     ctx.fill();
     ctx.fillStyle = "#14213d";
-    ctx.font = "900 32px system-ui, sans-serif";
-    ctx.fillText(item.icon, x + 64, 434);
-    ctx.font = "900 14px system-ui, sans-serif";
-    ctx.fillText(item.label, x + 64, 460);
+    ctx.font = "900 30px system-ui, sans-serif";
+    ctx.fillText(item.icon, x + 51, 398);
+    ctx.font = "900 12.5px system-ui, sans-serif";
+    ctx.fillText(item.label, x + 51, 422);
   });
   // Twelve-kart roster chips.
   RACERS.forEach((racer, i) => {
     const x = 100 + (i % 6) * 182;
-    const y = 486 + Math.floor(i / 6) * 42;
+    const y = 448 + Math.floor(i / 6) * 42;
     roundRect(ctx, x, y, 172, 34, 17);
     ctx.fillStyle = "rgba(255,255,255,0.10)";
     ctx.fill();
@@ -310,18 +387,18 @@ export function drawMenu(ctx, race) {
   });
   ctx.fillStyle = "#fff";
   ctx.font = "700 19px system-ui, sans-serif";
-  ctx.fillText("WASD drive · SHIFT drift (blue mini-turbo, orange super) · E item · P pause · R restart", 640, 600);
+  ctx.fillText("WASD drive · SHIFT drift + air trick · tail rivals for SLIPSTREAM · E item · P pause · R restart", 640, 566);
   ctx.fillStyle = "#8ecae6";
   ctx.font = "800 18px system-ui, sans-serif";
   ctx.fillText(
-    "[1-6] circuit · [C] CUP ×6 · [G] GHOST TRIAL · [F] " + race.options.cc + "cc" +
+    "[1-8] circuit · [C] CUP ×8 · [G] GHOST TRIAL · [F] " + race.options.cc + "cc" +
       (race.options.cc === 200 ? " ON" : " (200cc off)") + " · [B] MIRROR " + (race.options.mirror ? "ON" : "off"),
-    640, 630,
+    640, 596,
   );
   const pulse = 1 + Math.sin(race.menuPulse * 5) * 0.02;
   const buttons = [
     { cx: 310, label: "▶  START RACE", fill: "#06d6a0", ink: "#06351f", pulse: true },
-    { cx: 640, label: "🏆  CUP ×6", fill: "#ffd60a", ink: "#4a3200", pulse: false },
+    { cx: 640, label: "🏆  CUP ×8", fill: "#ffd60a", ink: "#4a3200", pulse: false },
     { cx: 970, label: "👻  GHOST TRIAL", fill: "#cfeaf8", ink: "#173a52", pulse: false },
   ];
   for (const button of buttons) {
@@ -354,7 +431,7 @@ export function drawResults(ctx, race) {
   ctx.fillStyle = "#fff";
   ctx.font = "700 21px system-ui, sans-serif";
   ctx.fillText(
-    CIRCUITS[race.circuitIndex].name + (race.cup.active ? " · Cup race " + (race.cup.index + 1) + "/6" : "") +
+    CIRCUITS[race.circuitIndex].name + (race.cup.active ? " · Cup race " + (race.cup.index + 1) + "/" + CIRCUITS.length : "") +
       " · " + race.options.cc + "cc" + (race.options.mirror ? " mirror" : "") +
       (player.bestLapTime ? " · best lap " + formatRaceTime(player.bestLapTime) : ""),
     640, 130,
@@ -383,7 +460,7 @@ export function drawResults(ctx, race) {
     const table = cupStandings(race.cup);
     ctx.fillStyle = "#ffd60a";
     ctx.font = "900 23px system-ui, sans-serif";
-    ctx.fillText("CUP POINTS · 6 CIRCUITS", 640, 584);
+    ctx.fillText("CUP POINTS · " + CIRCUITS.length + " CIRCUITS", 640, 584);
     ctx.font = "800 19px system-ui, sans-serif";
     ctx.fillStyle = "#fff";
     for (let row = 0; row < 3; row++) {

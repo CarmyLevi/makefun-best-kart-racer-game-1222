@@ -1,7 +1,8 @@
-// Six original circuits for Rimba Reef v3, each a closed Catmull-Rom
-// loop with its own signed shortcut, theme and item-orb rows:
-//  1 Reef Coast, 2 Ember Caldera, 3 Neon Terraces, 4 Glacier Loop,
-//  5 Dune Bazaar, 6 Sakura Harbor. Mirror mode flips any circuit.
+// Eight original circuits for Rimba Reef v4, each a closed Catmull-Rom
+// loop with its own signed shortcut, chevron ramp pads, theme and
+// item-orb rows: 1 Reef Coast, 2 Ember Caldera, 3 Neon Terraces,
+// 4 Glacier Loop, 5 Dune Bazaar, 6 Sakura Harbor, 7 Monsoon Market
+// (rain, slippery grip), 8 Aurora Ridge (night). Mirror flips any.
 import { RACE } from "./config.js";
 
 export const CIRCUITS = [
@@ -83,6 +84,33 @@ export const CIRCUITS = [
     itemRows: [0.14, 0.38, 0.62, 0.86],
     theme: { outer: "#274b73", outer2: "#35618f", rim: "#f7c8d8", ground: "#5f8f5a", groundDark: "#4d7a49", asphalt: "#3c4457", asphaltLight: "#4c566e", kerbA: "#ff70a6", kerbB: "#ffffff", cutEdge: "#c98ba6", cut: "#f4c6d4", accent: "#ff70a6", pond: "#3d7ea6", pondLabel: "HARBOR BAY" },
   },
+  {
+    id: "monsoon", name: "MONSOON MARKET", short: "7 · MONSOON MARKET",
+    tagline: "Rain-slick market, alley shortcut",
+    gantry: "MONSOON MARKET GP",
+    gripScale: 0.7, // wet asphalt: every kart slides wider
+    points: [
+      [360, 650], [600, 618], [780, 662], [980, 600], [1078, 470],
+      [980, 380], [1064, 262], [900, 168], [706, 216], [560, 140],
+      [380, 196], [252, 150], [196, 300], [286, 420], [212, 548],
+    ],
+    shortcut: { from: { x: 900, y: 176 }, via: { x: 712, y: 132 }, to: { x: 562, y: 150 }, halfWidth: 32, label: "← ALLEY CUT", sign: [954, 142] },
+    itemRows: [0.12, 0.36, 0.6, 0.84],
+    theme: { outer: "#173a4d", outer2: "#1f4d63", rim: "#7fb3c8", ground: "#3d6b5a", groundDark: "#2f5749", asphalt: "#33404f", asphaltLight: "#42536a", kerbA: "#ffb703", kerbB: "#eaf6ff", cutEdge: "#8a5a2b", cut: "#c98f4e", accent: "#ffb703", pond: "#2a7ea6", pondLabel: "FLOOD POOL" },
+  },
+  {
+    id: "aurora", name: "AURORA RIDGE", short: "8 · AURORA RIDGE",
+    tagline: "Night ridge under the aurora",
+    gantry: "AURORA RIDGE GP",
+    points: [
+      [420, 656], [700, 640], [940, 656], [1086, 520], [1020, 360],
+      [1088, 220], [920, 140], [720, 196], [600, 300], [470, 196],
+      [300, 150], [196, 268], [262, 430], [196, 560],
+    ],
+    shortcut: { from: { x: 920, y: 150 }, via: { x: 728, y: 118 }, to: { x: 566, y: 210 }, halfWidth: 32, label: "← RIDGE CUT", sign: [976, 104] },
+    itemRows: [0.13, 0.37, 0.61, 0.85],
+    theme: { outer: "#0a1030", outer2: "#16204f", rim: "#3ddc97", ground: "#1d3350", groundDark: "#162740", asphalt: "#2a3350", asphaltLight: "#39466b", kerbA: "#3ddc97", kerbB: "#c77dff", cutEdge: "#2a9d8f", cut: "#57d9c0", accent: "#3ddc97", pond: "#1b3a6b", pondLabel: "STAR LAKE" },
+  },
 ];
 
 const SAMPLES_PER_SEGMENT = 36;
@@ -128,7 +156,23 @@ export let MIRROR = false;
 export let CENTERLINE = buildCenterline(CIRCUIT, MIRROR);
 export let TRACK_LENGTH = CENTERLINE.length;
 export let SHORTCUT = CIRCUIT.shortcut;
+export let RAMPS = [];
 export const START_LINE_DISTANCE = 150;
+
+// Two chevron ramp pads per circuit: one mid-shortcut (the air-trick
+// line over the cut) and one on the main straight at 32% of the lap.
+function buildRamps() {
+  const s = SHORTCUT;
+  const cutRamp = {
+    x: s.from.x + (s.via.x - s.from.x) * 0.45,
+    y: s.from.y + (s.via.y - s.from.y) * 0.45,
+    angle: Math.atan2(s.via.y - s.from.y, s.via.x - s.from.x),
+    kind: "shortcut",
+  };
+  const straight = pointAtDistance(TRACK_LENGTH * 0.32);
+  const straightRamp = { x: straight.x, y: straight.y, angle: straight.angle, kind: "straight" };
+  return [cutRamp, straightRamp];
+}
 
 function mirroredShortcut(circuit) {
   const s = circuit.shortcut;
@@ -143,6 +187,7 @@ export function setCircuit(indexOrId) {
   CENTERLINE = buildCenterline(found, MIRROR);
   TRACK_LENGTH = CENTERLINE.length;
   SHORTCUT = MIRROR ? mirroredShortcut(found) : found.shortcut;
+  RAMPS = buildRamps();
   return found;
 }
 // Mirror toggle: rebuild the active circuit flipped, same length.

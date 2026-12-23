@@ -1,8 +1,10 @@
-// Item system v3: twelve glowing orbs grant eight comeback tools -
-// turbo, homing rocket, star, coconut, kelp slick, bubble, STORM bolt
-// (strikes the kart ahead) and SWAP (trade places with the kart ahead).
-// Comeback weighting: 9th-12th draw star/rocket/storm, leader defence.
-// Hits spin a kart exactly once; bubble or star eats the hit instead.
+// Item system v4: twelve glowing orbs grant ten comeback tools -
+// turbo, homing rocket, star, coconut, kelp slick, bubble, STORM bolt,
+// SWAP, MAGNET (steals the boost off the kart ahead) and PHANTOM
+// (phase through karts and hazards). Comeback weighting: 9th-12th
+// draw the big tools, the leader only defence. Hits spin exactly
+// once; bubble, star or phantom eats the hit instead. No item use
+// while airborne off a ramp.
 import { ITEM_ORDER, RACE, TUNING } from "./config.js";
 
 export function seededRandom(seed) {
@@ -16,9 +18,9 @@ export function drawItem(place, random) {
   const roll = random();
   // Twelve-kart comeback table: the back of the pack draws the big
   // tools (star/rocket/storm/swap), the leader only ever draws defence.
-  if (place >= 9) return roll < 0.26 ? "star" : roll < 0.52 ? "rocket" : roll < 0.7 ? "storm" : roll < 0.86 ? "swap" : "turbo";
-  if (place >= 6) return roll < 0.26 ? "rocket" : roll < 0.48 ? "turbo" : roll < 0.66 ? "coconut" : roll < 0.8 ? "storm" : roll < 0.92 ? "star" : "shield";
-  if (place >= 3) return roll < 0.22 ? "turbo" : roll < 0.42 ? "coconut" : roll < 0.58 ? "rocket" : roll < 0.74 ? "slick" : roll < 0.88 ? "swap" : "shield";
+  if (place >= 9) return roll < 0.22 ? "star" : roll < 0.44 ? "rocket" : roll < 0.6 ? "storm" : roll < 0.74 ? "swap" : roll < 0.88 ? "magnet" : "phantom";
+  if (place >= 6) return roll < 0.22 ? "rocket" : roll < 0.4 ? "turbo" : roll < 0.54 ? "coconut" : roll < 0.66 ? "storm" : roll < 0.76 ? "star" : roll < 0.88 ? "magnet" : "phantom";
+  if (place >= 3) return roll < 0.2 ? "turbo" : roll < 0.36 ? "coconut" : roll < 0.5 ? "rocket" : roll < 0.62 ? "slick" : roll < 0.74 ? "swap" : roll < 0.86 ? "magnet" : "shield";
   return roll < 0.4 ? "slick" : roll < 0.72 ? "shield" : roll < 0.9 ? "turbo" : "coconut";
 }
 // The kart directly ahead in the standings, or null for the leader.
@@ -31,7 +33,7 @@ export function updateItemBoxes(race, now) {
     if (!box.active && now >= box.respawnAt) box.active = true;
   }
   for (const kart of race.karts) {
-    if (kart.item || kart.finishedAt !== null) continue;
+    if (kart.item || kart.finishedAt !== null || (kart.airHeight || 0) > 0.4) continue;
     for (const box of race.boxes) {
       if (!box.active) continue;
       if (Math.hypot(kart.x - box.x, kart.y - box.y) < RACE.itemBoxRadius + 12) {
@@ -45,7 +47,7 @@ export function updateItemBoxes(race, now) {
   }
 }
 export function useItem(race, kart, now) {
-  if (!kart.item || now < kart.spinUntil) return false;
+  if (!kart.item || now < kart.spinUntil || kart.airborne) return false;
   const item = kart.item;
   kart.item = null;
   if (item === "turbo") {
@@ -104,6 +106,27 @@ export function useItem(race, kart, now) {
     } else {
       kart.boostUntil = now + 0.9;
     }
+  } else if (item === "magnet") {
+    // MAGNET: rip the boost off the kart ahead and wear it yourself -
+    // the rival's boost dies, its speed sags, you slingshot forward.
+    const target = kartAhead(race, kart);
+    if (target) {
+      target.boostUntil = 0;
+      target.vx *= 0.62;
+      target.vy *= 0.62;
+      target.speed *= 0.62;
+      target.magnetUntil = now + 1.2;
+      kart.boostUntil = Math.max(kart.boostUntil, now + 1.25);
+      race.magnets = race.magnets || [];
+      race.magnets.push({ from: kart, to: target, bornAt: now });
+    } else {
+      kart.boostUntil = now + 0.9; // leader's magnet fizzles into boost
+    }
+  } else if (item === "phantom") {
+    // PHANTOM: phase through karts and hazards for four seconds -
+    // thread the pack and the slicks like they are not there.
+    kart.phantomUntil = now + 4;
+    kart.boostUntil = Math.max(kart.boostUntil, now + 0.5);
   } else if (item === "slick") {
     race.slicks.push({
       x: kart.x - Math.cos(kart.angle) * 34,
@@ -116,7 +139,7 @@ export function useItem(race, kart, now) {
 }
 export function applyHit(race, kart, source, now) {
   if (kart.finishedAt !== null || now < kart.spinUntil) return "ignored";
-  if (now < kart.starUntil) {
+  if (now < kart.starUntil || now < (kart.phantomUntil || 0)) {
     race.events.push({ kind: "blocked", kart, source, at: now });
     return "blocked";
   }
@@ -183,7 +206,7 @@ export function aiMaybeUseItem(race, kart, dt, now) {
   const gapToPlayer = Math.hypot(kart.x - player.x, kart.y - player.y);
   const shouldUse =
     kart.item === "turbo" || kart.item === "shield" || kart.item === "star" || kart.item === "rocket" ||
-    kart.item === "storm" || kart.item === "swap" ||
+    kart.item === "storm" || kart.item === "swap" || kart.item === "magnet" || kart.item === "phantom" ||
     (kart.item === "coconut" && gapToPlayer < 330) ||
     (kart.item === "slick" && gapToPlayer < 260);
   if (shouldUse) {

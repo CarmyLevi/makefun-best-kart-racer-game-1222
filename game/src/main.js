@@ -1,5 +1,6 @@
-// Browser shell v3: canvas, frame loop, codex menu flow (cup, ghost
-// trial, 200cc, mirror), sound cues, ?shot= screenshot staging.
+// Browser shell v4: canvas, frame loop, codex menu flow (eight
+// circuits, cup ×8, ghost trial, 200cc, mirror), sound cues for
+// air tricks and slipstream bursts, ?shot= screenshot staging.
 import { createAudio } from "./audio.js";
 import { drawCountdown, drawHud, drawMenu, drawResults } from "./hud.js";
 import { createInput } from "./input.js";
@@ -92,10 +93,10 @@ const input = createInput(canvas, {
     audio.unlock();
     if (shot) return;
     if (race.phase === "menu") {
-      for (let i = 0; i < 6; i++) {
-        const cx = 100 + (i % 3) * 370;
-        const cy = 128 + Math.floor(i / 3) * 130;
-        if (x > cx && x < cx + 350 && y > cy && y < cy + 118) {
+      for (let i = 0; i < 8; i++) {
+        const cx = 92 + (i % 4) * 282;
+        const cy = 124 + Math.floor(i / 4) * 116;
+        if (x > cx && x < cx + 268 && y > cy && y < cy + 106) {
           race.selectedCircuit = i;
           refreshMenu();
           audio.click();

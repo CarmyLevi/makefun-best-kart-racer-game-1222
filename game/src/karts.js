@@ -1,8 +1,10 @@
-// Kart physics and rival AI for twelve karts: arcade grip, two-tier
-// drift mini-turbo (blue then orange flame), star power, one-spin hits,
-// lap timing, 200cc speed scaling, racing-line followers, rubber-band.
+// Kart physics and rival AI for twelve karts: arcade grip (rain-slick
+// on Monsoon Market), two-tier drift mini-turbo, ramp air tricks,
+// slipstream drafting state, star power, one-spin hits, lap + sector
+// timing, 200cc scaling, racing-line followers, rubber-band.
 import { RACERS, TUNING, RACE, DRIFT_TIERS, driftTier } from "./config.js";
-import { gridSlot, nearestTrackPoint, nearestTrackPointGlobal, offsetPoint, START_LINE_DISTANCE, surfaceAt, TRACK_LENGTH } from "./track.js";
+import { launchKart, rampUnderKart, tryAirTrick, updateAirborne } from "./ramps.js";
+import { CIRCUIT, gridSlot, nearestTrackPoint, nearestTrackPointGlobal, offsetPoint, RAMPS, START_LINE_DISTANCE, surfaceAt, TRACK_LENGTH } from "./track.js";
 
 export function createKarts() {
   // Eleven rivals ahead on the grid; the player starts 12th and hunts.
@@ -23,6 +25,10 @@ export function createKarts() {
       shieldUntil: 0, boostUntil: 0, starUntil: 0,
       spinUntil: 0, spinAngle: 0,
       drifting: false, driftCharge: 0, driftDir: 0, driftTier: 0,
+      airborne: false, airStartedAt: 0, airUntil: 0, airHeight: 0,
+      trickDone: false, trickAt: 0, rampCooldownUntil: 0, lastTrickAt: -99,
+      slipMeter: 0, slipTarget: null, slipBurstUntil: 0,
+      phantomUntil: 0, magnetUntil: 0,
       finishedAt: null, surface: "asphalt",
       lapStartedAt: 0, lastLapTime: null, bestLapTime: null,
       aiSeed: i * 1.7, itemCooldown: 2 + i, wobble: 0,
@@ -36,6 +42,12 @@ function angleDelta(a, b) {
   return d;
 }
 export function driveKart(kart, input, dt, now) {
+  // Ramp pads launch fast karts; SHIFT mid-air flips the trick and a
+  // clean trick landing pays boost. No drift or item use while airborne.
+  const ramp = rampUnderKart(kart, RAMPS, now);
+  if (ramp && !(now < kart.spinUntil)) launchKart(kart, ramp, now);
+  if (kart.airborne && input.drift) tryAirTrick(kart, now);
+  updateAirborne(kart, now);
   const spinning = now < kart.spinUntil;
   const boosting = now < kart.boostUntil;
   const starred = now < kart.starUntil;
@@ -48,11 +60,12 @@ export function driveKart(kart, input, dt, now) {
   const lateralSpeed = -kart.vx * forwardY + kart.vy * forwardX;
   const catchUp = kart.aiCatchUp || 1;
   const cc = kart.ccScale || 1; // 200cc scales every top speed up
-  const topSpeed = (boosting ? TUNING.boostSpeed
+  const topSpeed = (kart.airborne ? TUNING.boostSpeed
+    : boosting ? TUNING.boostSpeed
     : starred ? TUNING.starSpeed
     : surf.kind === "grass" ? TUNING.grassTopSpeed
     : surf.kind === "shortcut" ? TUNING.shortcutTopSpeed
-    : kart.isPlayer ? TUNING.playerTopSpeed : TUNING.aiTopSpeed * kart.racer.skill * catchUp) * (surf.kind === "grass" ? 1 : cc);
+    : kart.isPlayer ? TUNING.playerTopSpeed : TUNING.aiTopSpeed * kart.racer.skill * catchUp) * (surf.kind === "grass" && !kart.airborne ? 1 : cc);
   if (!spinning) {
     if (input.throttle) forwardSpeed += TUNING.acceleration * cc * dt;
     if (input.brake) forwardSpeed -= (forwardSpeed > 12 ? TUNING.brakePower : TUNING.acceleration * 0.55) * dt;
@@ -63,11 +76,11 @@ export function driveKart(kart, input, dt, now) {
     kart.spinAngle += dt * 11;
   }
   forwardSpeed = Math.max(-TUNING.reverseTopSpeed, Math.min(topSpeed, forwardSpeed));
-  if (surf.kind === "grass" && forwardSpeed > TUNING.grassTopSpeed && !starred) {
+  if (surf.kind === "grass" && forwardSpeed > TUNING.grassTopSpeed && !starred && !kart.airborne) {
     forwardSpeed = Math.max(TUNING.grassTopSpeed, forwardSpeed - 300 * dt);
   }
   const steerInput = spinning ? 0 : input.steer;
-  const wantsDrift = input.drift && Math.abs(steerInput) > 0 && forwardSpeed > 108 && !spinning;
+  const wantsDrift = input.drift && Math.abs(steerInput) > 0 && forwardSpeed > 108 && !spinning && !kart.airborne;
   if (wantsDrift && !kart.drifting) {
     kart.drifting = true;
     kart.driftDir = Math.sign(steerInput);
@@ -88,9 +101,10 @@ export function driveKart(kart, input, dt, now) {
     }
   }
   const speedFactor = Math.min(1, Math.abs(forwardSpeed) / 130);
-  const steerRate = kart.drifting ? TUNING.driftSteerRate : TUNING.steerRate;
+  const steerRate = (kart.drifting ? TUNING.driftSteerRate : TUNING.steerRate) * (kart.airborne ? 0.35 : 1);
   kart.angle += steerInput * steerRate * speedFactor * dt * (forwardSpeed < 0 ? -1 : 1);
-  const grip = kart.drifting ? TUNING.driftGrip : TUNING.grip;
+  // Monsoon Market rain: gripScale < 1 makes every kart slide wider.
+  const grip = (kart.drifting ? TUNING.driftGrip : TUNING.grip) * (CIRCUIT.gripScale || 1);
   const keptLateral = lateralSpeed * Math.exp(-grip * dt);
   kart.vx = forwardX * forwardSpeed - forwardY * keptLateral;
   kart.vy = forwardY * forwardSpeed + forwardX * keptLateral;
@@ -135,6 +149,8 @@ function updateProgress(kart, now) {
 }
 export function aiInput(kart, race, dt, now) {
   if (now < kart.spinUntil) return { throttle: false, brake: false, steer: 0, drift: false };
+  // Airborne rivals flip the trick too (the slowest two sometimes flub).
+  if (kart.airborne) return { throttle: true, brake: false, steer: 0, drift: kart.racer.skill > 0.9 };
   const lookAhead = 95 + Math.abs(kart.speed) * 0.42;
   const laneWave = Math.sin(now * 0.35 + kart.aiSeed) * 13;
   // Recovery: a kart knocked far off line steers back to the nearest
@@ -169,6 +185,9 @@ export function collideKarts(karts, now, onStarRam) {
       const dx = b.x - a.x;
       const dy = b.y - a.y;
       const dist = Math.hypot(dx, dy);
+      // Airborne karts sail over rivals; PHANTOM karts phase through.
+      if ((a.airHeight || 0) > 0.45 || (b.airHeight || 0) > 0.45) continue;
+      if (now !== undefined && (now < (a.phantomUntil || 0) || now < (b.phantomUntil || 0))) continue;
       const minDist = RACE.kartRadius * 1.72;
       if (dist > 0.01 && dist < minDist) {
         const push = (minDist - dist) / 2;
@@ -196,6 +215,15 @@ export function rankKarts(karts) {
   });
   sorted.forEach((kart, i) => { kart.place = i + 1; });
   return sorted;
+}
+// Sector split S1/S2/S3: which third of the lap the kart is in, and
+// its delta vs best-lap pace at this point of the lap (negative = up).
+export function sectorSplit(kart, now) {
+  const frac = (((kart.progress - START_LINE_DISTANCE) % TRACK_LENGTH) + TRACK_LENGTH) % TRACK_LENGTH / TRACK_LENGTH;
+  const sector = Math.min(3, Math.floor(frac * 3) + 1);
+  const lapElapsed = Math.max(0, now - (kart.lapStartedAt || 0));
+  const delta = kart.bestLapTime ? Math.round((lapElapsed - kart.bestLapTime * frac) * 10) / 10 : null;
+  return { sector, delta, frac };
 }
 // Battle gaps in seconds for the HUD: kart ahead and kart behind.
 export function battleGaps(race) {

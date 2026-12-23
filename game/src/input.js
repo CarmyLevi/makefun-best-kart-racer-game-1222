@@ -1,6 +1,6 @@
-// Keyboard and mouse input: WASD/arrows drive, Shift drifts, E or a
-// click fires the held item, 1-6 pick a circuit, C cup, G ghost trial,
-// F toggles 150/200cc, B toggles mirror mode.
+// Keyboard and mouse input: WASD/arrows drive, Shift drifts and flips
+// air tricks off ramps, E or a click fires the held item, 1-8 pick a
+// circuit, C cup, G ghost trial, F toggles 150/200cc, B mirror mode.
 export function createInput(canvas, hooks) {
   const keys = new Set();
   const state = { throttle: false, brake: false, steer: 0, drift: false };
@@ -23,7 +23,7 @@ export function createInput(canvas, hooks) {
     if (key === "r") hooks.onRestart();
     if (key === "enter") hooks.onConfirm();
     if (key === "m") hooks.onMute();
-    if (["1", "2", "3", "4", "5", "6"].includes(key)) hooks.onSelectCircuit(Number(key) - 1);
+    if (["1", "2", "3", "4", "5", "6", "7", "8"].includes(key)) hooks.onSelectCircuit(Number(key) - 1);
     if (key === "c") hooks.onStartCup();
     if (key === "g") hooks.onStartGhost();
     if (key === "f") hooks.onToggleCc();
