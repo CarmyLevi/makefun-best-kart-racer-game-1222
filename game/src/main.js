@@ -1,17 +1,18 @@
-// Browser shell: canvas, frame loop, menu/countdown/race/results flow,
-// sound cues from race events, and ?shot= staging for screenshots.
+// Browser shell v2: canvas, frame loop, circuit/cup menu flow, sound
+// cues from race events, and ?shot= staging for screenshots.
 import { createAudio } from "./audio.js";
 import { drawCountdown, drawHud, drawMenu, drawResults } from "./hud.js";
 import { createInput } from "./input.js";
-import { createRace, playerUseItem, startRace, stepRace } from "./race.js";
+import { advanceCup, createRace, playerUseItem, startCup, startRace, stepRace } from "./race.js";
 import { drawWorld } from "./render.js";
 import { stageShot } from "./shots.js";
+import { setCircuit } from "./track.js";
 
 const canvas = document.getElementById("game");
 const ctx = canvas.getContext("2d");
 const params = new URLSearchParams(location.search);
 const shot = params.get("shot");
-const race = createRace(Number(params.get("seed") || 7));
+const race = createRace(Number(params.get("seed") || 7), 0);
 const audio = createAudio();
 let paused = false;
 let lastBeepSecond = 99;
@@ -21,7 +22,17 @@ if (shot) {
   document.getElementById("hint").style.display = "none";
   canvas.style.borderRadius = "0";
 }
-
+function beginRace() {
+  startRace(race, { circuit: race.selectedCircuit });
+  paused = false;
+  lastBeepSecond = 99;
+}
+function beginCup() {
+  audio.unlock();
+  startCup(race);
+  paused = false;
+  lastBeepSecond = 99;
+}
 const input = createInput(canvas, {
   onUseItem() {
     audio.unlock();
@@ -31,31 +42,56 @@ const input = createInput(canvas, {
     if (race.phase === "racing") paused = !paused;
   },
   onRestart() {
-    if (!shot) {
-      startRace(race);
-      paused = false;
-      lastBeepSecond = 99;
-    }
+    if (!shot) beginRace();
   },
   onConfirm() {
     audio.unlock();
-    if (race.phase === "menu" || race.phase === "finished") startRace(race);
+    if (race.phase === "menu") beginRace();
+    else if (race.phase === "finished" && !advanceCup(race)) beginRace();
   },
   onMute() { audio.toggleMute(); },
+  onSelectCircuit(index) {
+    if (race.phase === "menu" && !shot) {
+      race.selectedCircuit = index;
+      setCircuit(index);
+      const fresh = createRace(7, index);
+      fresh.selectedCircuit = index;
+      Object.assign(race, fresh);
+      audio.click();
+    }
+  },
+  onStartCup() {
+    if (race.phase === "menu" && !shot) beginCup();
+  },
   onClick(x, y) {
     audio.unlock();
+    if (shot) return;
     if (race.phase === "menu") {
-      if (x > 470 && x < 810 && y > 610 && y < 694) startRace(race);
+      for (let i = 0; i < 3; i++) {
+        const cx = 232 + i * 284;
+        if (x > cx && x < cx + 268 && y > 182 && y < 340) {
+          race.selectedCircuit = i;
+          setCircuit(i);
+          const fresh = createRace(7, i);
+          fresh.selectedCircuit = i;
+          Object.assign(race, fresh);
+          audio.click();
+          return;
+        }
+      }
+      if (x > 320 && x < 620 && y > 630 && y < 694) beginRace();
+      else if (x > 670 && x < 970 && y > 630 && y < 694) beginCup();
       return;
     }
     if (race.phase === "finished") {
-      if (x > 470 && x < 810 && y > 612 && y < 694) startRace(race);
+      if (x > 470 && x < 810 && y > 656 && y < 712) {
+        if (!advanceCup(race)) beginRace();
+      }
       return;
     }
     if (playerUseItem(race)) audio.boost();
   },
 });
-
 function drainEvents() {
   for (const event of race.events.splice(0)) {
     if (event.kind === "pickup" && event.kart.isPlayer) audio.pickup();
@@ -63,16 +99,14 @@ function drainEvents() {
     if (event.kind === "blocked" && event.kart.isPlayer) audio.blocked();
     if (event.kind === "lap") audio.lap();
     if (event.kind === "finish") audio.fanfare();
-    if (event.kind === "use" && event.item === "turbo" && event.kart.isPlayer) audio.boost();
+    if (event.kind === "use" && event.kart.isPlayer) audio.boost();
   }
 }
-
 let last = performance.now();
 function frame(nowMs) {
   const dt = Math.min(0.05, (nowMs - last) / 1000);
   last = nowMs;
   if (!shot && !paused) {
-    // Fixed substeps keep kart physics stable on slow frames.
     const steps = Math.max(1, Math.round(dt / (1 / 120)));
     for (let i = 0; i < steps; i++) stepRace(race, input, dt / steps);
     if (race.phase === "countdown") {
@@ -86,7 +120,6 @@ function frame(nowMs) {
   } else if (race.phase === "menu") {
     race.menuPulse += dt;
   }
-
   const now = shot ? race.elapsed + 0.35 : race.elapsed;
   drawWorld(ctx, race, now);
   if (race.phase === "menu") {

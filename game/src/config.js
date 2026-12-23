@@ -1,5 +1,5 @@
-// Rimba Reef Grand Prix - shared constants: canvas, racers, items, tuning.
-// Original coastal kart racer: six karts, five laps, one sandy shortcut.
+// Rimba Reef Grand Prix v2 - shared constants: canvas, eight racers,
+// six items, three-circuit cup tuning, drift mini-turbo tiers.
 export const VIEW = { width: 1280, height: 800 };
 export const RACE = {
   laps: 5,
@@ -7,37 +7,49 @@ export const RACE = {
   trackHalfWidth: 59,
   kartRadius: 17,
   itemBoxRadius: 20,
-  itemRespawnSeconds: 6,
+  itemRespawnSeconds: 5,
 };
 export const RACERS = [
   { id: "you", name: "YOU", color: "#ffcf3f", dark: "#b97e10", helmet: "#fff3c4", skill: 1.0, lane: 0 },
-  { id: "bara", name: "BARA", color: "#ef476f", dark: "#9e2447", helmet: "#ffd6e0", skill: 0.985, lane: -26 },
-  { id: "sari", name: "SARI", color: "#06d6a0", dark: "#04805f", helmet: "#d2fff0", skill: 0.972, lane: 24 },
-  { id: "kiko", name: "KIKO", color: "#4cc9f0", dark: "#24779c", helmet: "#dcf6ff", skill: 0.958, lane: -14 },
-  { id: "mango", name: "MANGO", color: "#ff8c42", dark: "#b15417", helmet: "#ffe8d6", skill: 0.945, lane: 15 },
-  { id: "dewa", name: "DEWA", color: "#b388ff", dark: "#6d43b8", helmet: "#eee4ff", skill: 0.932, lane: 0 },
+  { id: "bara", name: "BARA", color: "#ef476f", dark: "#9e2447", helmet: "#ffd6e0", skill: 0.988, lane: -26 },
+  { id: "sari", name: "SARI", color: "#06d6a0", dark: "#04805f", helmet: "#d2fff0", skill: 0.976, lane: 24 },
+  { id: "kiko", name: "KIKO", color: "#4cc9f0", dark: "#24779c", helmet: "#dcf6ff", skill: 0.964, lane: -14 },
+  { id: "mango", name: "MANGO", color: "#ff8c42", dark: "#b15417", helmet: "#ffe8d6", skill: 0.952, lane: 15 },
+  { id: "dewa", name: "DEWA", color: "#b388ff", dark: "#6d43b8", helmet: "#eee4ff", skill: 0.94, lane: -20 },
+  { id: "nusa", name: "NUSA", color: "#e63946", dark: "#8d1d27", helmet: "#ffe3e3", skill: 0.93, lane: 20 },
+  { id: "tara", name: "TARA", color: "#f1fa8c", dark: "#8a8f2e", helmet: "#ffffff", skill: 0.92, lane: 0 },
 ];
 export const ITEMS = {
   turbo: { id: "turbo", label: "TURBO", icon: "▲", color: "#ffd60a", blurb: "Instant boost burst" },
-  coconut: { id: "coconut", label: "COCONUT", icon: "●", color: "#a9744f", blurb: "Throw ahead: spin hit" },
+  rocket: { id: "rocket", label: "ROCKET", icon: "➤", color: "#ff6b35", blurb: "Homing: hunts kart ahead" },
+  star: { id: "star", label: "STAR", icon: "★", color: "#ffe45e", blurb: "Invincible + fast, ram rivals" },
+  coconut: { id: "coconut", label: "COCONUT", icon: "●", color: "#c98f4e", blurb: "Throw ahead: spin hit" },
   slick: { id: "slick", label: "KELP SLICK", icon: "≈", color: "#2ec4b6", blurb: "Drop behind: spin trap" },
   shield: { id: "shield", label: "BUBBLE", icon: "◎", color: "#8ecae6", blurb: "Shield blocks one hit" },
 };
-export const ITEM_ORDER = ["turbo", "coconut", "slick", "shield"];
+export const ITEM_ORDER = ["turbo", "rocket", "star", "coconut", "slick", "shield"];
+export const CUP_POINTS = [10, 8, 6, 5, 4, 3, 2, 1];
+export const DRIFT_TIERS = [
+  { charge: 0.55, name: "MINI-TURBO", color: "#4cc9f0", boost: 0.75 },
+  { charge: 1.3, name: "SUPER MINI-TURBO", color: "#ff8500", boost: 1.45 },
+];
 export const TUNING = {
-  playerTopSpeed: 222,
-  aiTopSpeed: 211,
-  acceleration: 196,
+  playerTopSpeed: 224,
+  aiTopSpeed: 212,
+  acceleration: 198,
   brakePower: 252,
   reverseTopSpeed: 78,
   grassTopSpeed: 98,
-  shortcutTopSpeed: 204,
+  shortcutTopSpeed: 206,
   steerRate: 2.65,
   driftSteerRate: 3.55,
   grip: 7.5,
   driftGrip: 2.1,
-  boostSpeed: 306,
+  boostSpeed: 312,
+  starSpeed: 292,
   spinSeconds: 1.15,
+  starSeconds: 6,
+  rocketSpeed: 430,
 };
 export const COLORS = {
   sea: "#0e7c86",
@@ -50,17 +62,21 @@ export const COLORS = {
   kerbRed: "#e63946",
   kerbWhite: "#f8f9fa",
   ink: "#14213d",
-  panel: "rgba(10, 25, 47, 0.88)",
+  panel: "rgba(10, 25, 47, 0.90)",
   panelEdge: "#ffd60a",
 };
 export function formatRaceTime(seconds) {
-  const safe = Math.max(0, seconds || 0);
-  const minutes = Math.floor(safe / 60);
-  const rest = safe - minutes * 60;
-  const whole = Math.floor(rest);
-  const tenth = Math.floor((rest - whole) * 10);
-  return minutes + ":" + String(whole).padStart(2, "0") + "." + tenth;
+  const tenths = Math.round(Math.max(0, seconds || 0) * 10);
+  const minutes = Math.floor(tenths / 600);
+  const rest = tenths - minutes * 600;
+  const whole = Math.floor(rest / 10);
+  return minutes + ":" + String(whole).padStart(2, "0") + "." + (rest % 10);
 }
 export function ordinal(place) {
-  return ["1ST", "2ND", "3RD", "4TH", "5TH", "6TH"][place - 1] || place + "TH";
+  return ["1ST", "2ND", "3RD", "4TH", "5TH", "6TH", "7TH", "8TH"][place - 1] || place + "TH";
+}
+export function driftTier(charge) {
+  if (charge >= DRIFT_TIERS[1].charge) return 2;
+  if (charge >= DRIFT_TIERS[0].charge) return 1;
+  return 0;
 }
